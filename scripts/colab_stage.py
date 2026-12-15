@@ -352,12 +352,42 @@ def _eval_stage(
     return {"stage": report_stage, "skipped": False, "summary": summary}
 
 
+def _benchmark_report(
+    model: Any,
+    tokenizer: Any,
+    tickets: list[dict[str, Any]],
+    *,
+    stage: str,
+    model_id: str,
+    max_new_tokens: int,
+    batch_size: int,
+) -> dict[str, Any]:
+    from posttrain.benchmark import benchmark_throughput
+
+    metrics = benchmark_throughput(
+        model,
+        tokenizer,
+        tickets,
+        max_new_tokens=max_new_tokens,
+        batch_size=batch_size,
+    )
+    return {
+        "stage": stage,
+        "model_id": model_id,
+        "quant_method": stage,
+        "limit": len(tickets),
+        "metrics": metrics,
+    }
+
+
 def _run_quantize(
     args: argparse.Namespace, output_root: Path, force: bool = False
 ) -> dict[str, Any]:
+    import gc
+
+    import torch
     from transformers import AutoTokenizer
 
-    from posttrain.benchmark import benchmark_throughput
     from posttrain.quantize import (
         bnb_config_kwargs,
         build_bnb_config,
@@ -365,7 +395,7 @@ def _run_quantize(
         jsonable_bnb_config,
         quantize_bnb,
     )
-    from scripts.eval_stage import evaluate_stage, load_tickets
+    from scripts.eval_stage import evaluate_stage, load_eval_model, load_tickets
 
     report_stage = "quantized"
     source_dir = stage_model_dir("quantize", args, output_root, args.model_id)
@@ -377,6 +407,9 @@ def _run_quantize(
     tickets_path = ROOT / "data" / "tickets" / "eval.jsonl"
     tickets = load_tickets(tickets_path)
     bench_tickets = tickets[: int(args.bench_limit)]
+    methods = [m.strip() for m in str(args.quant_methods).split(",") if m.strip()]
+    variants: dict[str, dict[str, Any]] = {}
+    benchmarks: dict[str, Any] = {}
 
     if (
         quant_report_path.exists()
@@ -386,55 +419,130 @@ def _run_quantize(
     ):
         return {"stage": report_stage, "skipped": True, "summary": _read_json(report_path)}
 
-    # Validate the config (imports bitsandbytes via transformers) before loading.
-    _ = build_bnb_config(load_in_4bit=True)
-    quantized_model = quantize_bnb(source_dir, load_in_4bit=True)
+    # Validate the 4-bit config before loading (imports bitsandbytes).
+    if "nf4" in methods:
+        _ = build_bnb_config(load_in_4bit=True)
     tokenizer = AutoTokenizer.from_pretrained(source_dir)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    summary = evaluate_stage(
-        report_stage,
-        source_dir,
-        tickets_path,
-        predictions_path,
-        report_path,
-        limit=args.eval_limit,
-        max_new_tokens=args.max_new_tokens,
-        batch_size=args.eval_batch_size,
-        quantize_4bit=True,
-        markdown=True,
-        model=quantized_model,
-        tokenizer=tokenizer,
-    )
-    bench = benchmark_throughput(
-        quantized_model, tokenizer, bench_tickets, max_new_tokens=args.max_new_tokens
-    )
-    _write_json(
-        bench_path,
-        {
-            "stage": report_stage,
-            "model_id": source_dir,
-            "quantize_4bit": True,
-            "limit": len(bench_tickets),
-            "metrics": bench,
-        },
-    )
+
+    quant_methods = {
+        "nf4": {"stage": "quantized", "report": "quantized", "bench": "benchmark_quantized.json"},
+        "int8": {"stage": "quantized_int8", "report": "quantized_int8", "bench": "benchmark_quantized_int8.json"},
+    }
+    summaries: dict[str, Any] = {}
+    for method in methods:
+        info = quant_methods[method]
+        stage = info["stage"]
+        q_model = quantize_bnb(source_dir, load_in_4bit=(method == "nf4"))
+        summary = evaluate_stage(
+            stage,
+            source_dir,
+            tickets_path,
+            output_root / "predictions" / f"{stage}.jsonl",
+            reports_dir / f"{stage}.json",
+            limit=args.eval_limit,
+            max_new_tokens=args.max_new_tokens,
+            batch_size=args.eval_batch_size,
+            quantize_4bit=(method == "nf4"),
+            markdown=True,
+            model=q_model,
+            tokenizer=tokenizer,
+        )
+        summaries[method] = summary
+        bench_report = _benchmark_report(
+            q_model,
+            tokenizer,
+            bench_tickets,
+            stage=method,
+            model_id=source_dir,
+            max_new_tokens=args.max_new_tokens,
+            batch_size=args.bench_batch_size,
+        )
+        _write_json(reports_dir / info["bench"], bench_report)
+        bench = bench_report["metrics"]
+        benchmarks[method] = {
+            "report_path": str(reports_dir / info["bench"]),
+            "n": bench.get("n"),
+            "single_request": bench.get("single_request"),
+            "batched": bench.get("batched"),
+            "tokens_per_s": bench.get("tokens_per_s"),
+            "p50_ms": bench.get("p50_ms"),
+            "p95_ms": bench.get("p95_ms"),
+            "peak_memory_mb": bench.get("peak_memory_mb"),
+            "device": bench.get("device"),
+            "max_new_tokens": bench.get("max_new_tokens"),
+        }
+        variants[method] = {
+            "method": "bitsandbytes_nf4" if method == "nf4" else "bitsandbytes_int8",
+            "eval": {
+                "n": summary.get("n"),
+                "errors": summary.get("errors"),
+                "success_rate": summary.get("success_rate"),
+                "tool_selection_accuracy": summary.get("tool_selection_accuracy"),
+                "arg_exact_rate": summary.get("arg_exact_rate"),
+                "final_answer_ok_rate": summary.get("final_answer_ok_rate"),
+                "report_path": str(reports_dir / f"{stage}.json"),
+                "predictions_path": str(output_root / "predictions" / f"{stage}.jsonl"),
+            },
+            "benchmark": benchmarks[method],
+        }
+        del q_model
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    # Unquantized reference benchmark on the same tickets (single+batched).
+    try:
+        ref_model, ref_tok = load_eval_model(source_dir)
+        ref_bench = _benchmark_report(
+            ref_model,
+            ref_tok,
+            bench_tickets,
+            stage="unquantized",
+            model_id=source_dir,
+            max_new_tokens=args.max_new_tokens,
+            batch_size=args.bench_batch_size,
+        )
+        _write_json(reports_dir / "benchmark_unquantized.json", ref_bench)
+        rb = ref_bench["metrics"]
+        benchmarks["unquantized"] = {
+            "report_path": str(reports_dir / "benchmark_unquantized.json"),
+            "n": rb.get("n"),
+            "single_request": rb.get("single_request"),
+            "batched": rb.get("batched"),
+            "tokens_per_s": rb.get("tokens_per_s"),
+            "p50_ms": rb.get("p50_ms"),
+            "p95_ms": rb.get("p95_ms"),
+            "peak_memory_mb": rb.get("peak_memory_mb"),
+            "device": rb.get("device"),
+            "max_new_tokens": rb.get("max_new_tokens"),
+        }
+        del ref_model
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception as exc:  # noqa: BLE001 - reference benchmark is supplementary
+        benchmarks["unquantized"] = {"error": f"{type(exc).__name__}: {exc}"}
+
     base_report = _read_json(reports_dir / "sft_dpo_grpo.json")
     delta = None
     reference = "sft_dpo_grpo"
     if not isinstance(base_report, dict):
         base_report = _read_json(reports_dir / "sft.json")
         reference = "sft"
+    primary_summary = summaries.get("nf4") or next(iter(summaries.values()), {})
     if isinstance(base_report, dict) and base_report.get("success_rate") is not None:
         base_sr = float(base_report["success_rate"])
         delta = {
             "reference_stage": reference,
             "reference_success_rate": base_sr,
-            "quantized_success_rate": summary.get("success_rate"),
+            "quantized_success_rate": primary_summary.get("success_rate"),
             "success_rate_delta": round(
-                float(summary.get("success_rate") or 0.0) - base_sr, 6
+                float(primary_summary.get("success_rate") or 0.0) - base_sr, 6
             ),
         }
+    primary_bench = benchmarks.get("nf4") or next(iter(benchmarks.values()), {})
     quant_report = {
         "stage": report_stage,
         "base_model": source_dir,
@@ -445,34 +553,46 @@ def _run_quantize(
                 load_in_4bit=True, compute_dtype=effective_compute_dtype("bfloat16")
             )
         ),
-        "eval": {
-            "n": summary.get("n"),
-            "success_rate": summary.get("success_rate"),
-            "tool_selection_accuracy": summary.get("tool_selection_accuracy"),
-            "arg_exact_rate": summary.get("arg_exact_rate"),
+        "eval": variants.get("nf4", {}).get("eval", {
+            "n": primary_summary.get("n"),
+            "errors": primary_summary.get("errors"),
+            "success_rate": primary_summary.get("success_rate"),
+            "tool_selection_accuracy": primary_summary.get("tool_selection_accuracy"),
+            "arg_exact_rate": primary_summary.get("arg_exact_rate"),
             "report_path": str(report_path),
             "predictions_path": str(predictions_path),
-        },
+        }),
         "accuracy_delta": delta,
         "benchmark": {
-            "n": bench.get("n"),
-            "tokens_per_s": bench.get("tokens_per_s"),
-            "p50_ms": bench.get("p50_ms"),
-            "p95_ms": bench.get("p95_ms"),
-            "peak_memory_mb": bench.get("peak_memory_mb"),
-            "device": bench.get("device"),
-            "max_new_tokens": bench.get("max_new_tokens"),
+            "n": primary_bench.get("n"),
+            "tokens_per_s": primary_bench.get("tokens_per_s"),
+            "p50_ms": primary_bench.get("p50_ms"),
+            "p95_ms": primary_bench.get("p95_ms"),
+            "peak_memory_mb": primary_bench.get("peak_memory_mb"),
+            "device": primary_bench.get("device"),
+            "max_new_tokens": primary_bench.get("max_new_tokens"),
+            "single_request": primary_bench.get("single_request"),
+            "batched": primary_bench.get("batched"),
             "path": str(bench_path),
         },
+        "variants": variants,
+        "benchmarks": benchmarks,
+        "methods_requested": methods,
         "device": gpu_info(),
-        "gguf_export": "optional (scripts/export_gguf.sh); not run in this pass",
+        "gguf_export": "optional (scripts/gguf_export.py); see reports/gguf.json if present",
         "updated_at": _now(),
     }
+    if delta and "int8" in variants:
+        int8_sr = variants["int8"]["eval"].get("success_rate") or 0.0
+        delta["int8_success_rate"] = variants["int8"]["eval"].get("success_rate")
+        delta["int8_success_rate_delta"] = round(
+            float(int8_sr) - float(delta["reference_success_rate"]), 6
+        )
     _write_json(quant_report_path, quant_report)
     return {
         "stage": report_stage,
         "skipped": False,
-        "summary": summary,
+        "summary": primary_summary,
         "quantization": quant_report,
     }
 
@@ -685,6 +805,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-limit", type=int, default=None)
     parser.add_argument("--eval-batch-size", type=int, default=8)
     parser.add_argument("--bench-limit", type=int, default=50)
+    parser.add_argument("--bench-batch-size", type=int, default=8)
+    parser.add_argument("--quant-methods", default="nf4,int8")
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--cu-per-hour", type=float, default=L4_CU_PER_HOUR)
     parser.add_argument("--max-cu", type=float, default=DEFAULT_MAX_CU)

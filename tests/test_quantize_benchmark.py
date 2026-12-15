@@ -258,3 +258,21 @@ def test_benchmark_cli_tiny(tmp_path):
     assert report["stage"] == "smoke" and report["limit"] == 2
     assert report["metrics"]["n"] == 2
     assert report["metrics"]["tokens_per_s"] >= 0
+
+
+def test_benchmark_throughput_reports_single_and_batched():
+    from posttrain.benchmark import benchmark_throughput
+    from posttrain.model import load_tiny_model
+
+    model, tokenizer = load_tiny_model(seed=0)
+    tickets = [
+        {"id": "t1", "message": "Where is ORD-1002?"},
+        {"id": "t2", "message": "Refund?"},
+    ]
+    metrics = benchmark_throughput(model, tokenizer, tickets, max_new_tokens=4, batch_size=2)
+    assert metrics["single_request"]["batch_size"] == 1
+    assert metrics["single_request"]["p50_ms"] is not None
+    assert metrics["batched"] is not None
+    assert metrics["batched"]["batch_size"] == 2
+    assert metrics["batched"]["tokens_per_s"] > 0
+    assert metrics["batched"]["p50_ms"] is not None

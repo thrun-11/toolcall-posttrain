@@ -7,9 +7,9 @@ fallback:
   reason: Used only if Qwen3 template/tool-parser/TRL integration issues arise.
 adaptation:
   method: lora
-  quantize_4bit: true
-  lora_r: 16
-  lora_alpha: 32
+  quantize_4bit: false
+  lora_r: 32
+  lora_alpha: 64
   lora_dropout: 0.05
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 local_smoke:

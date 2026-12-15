@@ -53,13 +53,34 @@ def load_eval_model(
     lora_r: int = 16,
     lora_alpha: int = 32,
     lora_dropout: float = 0.05,
+    quant_method: str | None = None,
 ):
-    """Load a tiny, local or HF model for evaluation (eval mode)."""
+    """Load a tiny, local or HF model for evaluation (eval mode).
+
+    quant_method: "nf4" (4-bit), "int8" (8-bit LLM.int8), or None. The legacy
+    `quantize_4bit=True` flag maps to "nf4" when quant_method is omitted.
+    """
+    method = quant_method or ("nf4" if quantize_4bit else None)
+    if method == "int8":
+        from posttrain.quantize import quantize_bnb
+
+        model = quantize_bnb(model_id, load_in_4bit=False)
+        from transformers import AutoTokenizer
+
+        tokenizer = AutoTokenizer.from_pretrained(model_id)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.padding_side = "right"
+        if hasattr(model, "eval"):
+            model.eval()
+        return model, tokenizer
+    if method and method not in ("nf4", "none", "fp16", "bf16"):
+        raise ValueError(f"unsupported quant_method: {method}")
     from posttrain.model import load_model_and_tokenizer
 
     model, tokenizer = load_model_and_tokenizer(
         model_id,
-        quantize_4bit=quantize_4bit,
+        quantize_4bit=bool(method == "nf4"),
         lora=False,
         lora_r=lora_r,
         lora_alpha=lora_alpha,

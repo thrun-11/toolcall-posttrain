@@ -30,6 +30,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--max-new-tokens", type=int, default=128)
     parser.add_argument("--quantize-4bit", action="store_true")
+    parser.add_argument(
+        "--quant-method",
+        choices=["none", "nf4", "int8"],
+        default=None,
+        help="quantization backend (default: nf4 if --quantize-4bit else none)",
+    )
+    parser.add_argument("--batch-size", type=int, default=8, help="batch size for batched throughput; 0 disables")
     parser.add_argument("--out", default=None)
     args = parser.parse_args(argv)
 
@@ -48,8 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.limit is not None:
             tickets = tickets[: int(args.limit)]
         t0 = time.perf_counter()
+        method = args.quant_method or ("nf4" if args.quantize_4bit else "none")
         model, tokenizer = load_eval_model(
-            args.model_id, quantize_4bit=args.quantize_4bit
+            args.model_id,
+            quantize_4bit=args.quantize_4bit,
+            quant_method=None if method == "none" else method,
         )
         load_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         metrics = benchmark_throughput(
@@ -57,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
             tokenizer,
             tickets,
             max_new_tokens=args.max_new_tokens,
+            batch_size=args.batch_size,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"BENCHMARK_ERROR {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -65,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     report = {
         "stage": args.stage,
         "model_id": args.model_id,
-        "quantize_4bit": bool(args.quantize_4bit),
+        "quant_method": args.quant_method or ("nf4" if args.quantize_4bit else "none"),
+        "quantize_4bit": bool(args.quantize_4bit or args.quant_method == "nf4"),
         "limit": len(tickets),
         "load_time_ms": load_ms,
         "metrics": metrics,

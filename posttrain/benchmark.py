@@ -40,6 +40,7 @@ def summarize_benchmark(
     prompt_tokens: int | None = None,
     max_new_tokens: int | None = None,
     device: str | None = None,
+    **extra: Any,
 ) -> dict[str, Any]:
     """Compute tokens/s, mean/p50/p95 latency and memory summary stats."""
     count = n if n is not None else len(latencies_ms)
@@ -70,6 +71,9 @@ def summarize_benchmark(
         summary["max_new_tokens"] = int(max_new_tokens)
     if device is not None:
         summary["device"] = device
+    for key, value in extra.items():
+        if value is not None:
+            summary[key] = value
     return summary
 
 
@@ -112,8 +116,15 @@ def benchmark_throughput(
     tokenizer: Any,
     tickets: Iterable[dict[str, Any]],
     max_new_tokens: int = 128,
+    batch_size: int = 0,
 ) -> dict[str, Any]:
-    """Time one greedy generation pass per ticket and return throughput stats."""
+    """Time greedy generation and return single-request + batched throughput stats.
+
+    Top-level tokens/s, p50_ms and p95_ms are the single-request (batch-1)
+    measurements for backward compatibility. `single_request` repeats them and
+    `batched` (when batch_size > 1 and the model is a HF model) reports batch
+    throughput and amortized per-request latency.
+    """
     reset_cuda_peak_memory()
     latencies_ms: list[float] = []
     generated = 0
@@ -128,7 +139,7 @@ def benchmark_throughput(
         latencies_ms.append((time.perf_counter() - start) * 1000.0)
         generated += _count_tokens(tokenizer, text)
     wall_s = time.perf_counter() - wall_start
-    return summarize_benchmark(
+    single = summarize_benchmark(
         latencies_ms,
         generated,
         wall_s,
@@ -137,4 +148,81 @@ def benchmark_throughput(
         prompt_tokens=prompt_total,
         max_new_tokens=max_new_tokens,
         device=_device_name(),
+        batch_size=1,
     )
+    result = dict(single)
+    result["single_request"] = dict(single)
+    result["batched"] = None
+    if batch_size and batch_size > 1 and hasattr(model, "generate") and items:
+        batched = _benchmark_batched(
+            model, tokenizer, items, max_new_tokens, int(batch_size)
+        )
+        result["batched"] = batched
+    return result
+
+
+def _benchmark_batched(
+    model: Any,
+    tokenizer: Any,
+    tickets: list[dict[str, Any]],
+    max_new_tokens: int,
+    batch_size: int,
+) -> dict[str, Any]:
+    import torch
+
+    reset_cuda_peak_memory()
+    prompts = [build_prompt(ticket, tokenizer) for ticket in tickets]
+    prompt_total = sum(_count_tokens(tokenizer, prompt) for prompt in prompts)
+    pad_id = tokenizer.pad_token_id
+    if pad_id is None:
+        pad_id = tokenizer.eos_token_id
+    old_side = getattr(tokenizer, "padding_side", "right")
+    tokenizer.padding_side = "left"
+    device = getattr(model, "device", None)
+    latencies_ms: list[float] = []
+    generated = 0
+    wall_start = time.perf_counter()
+    try:
+        for start in range(0, len(prompts), batch_size):
+            batch = prompts[start : start + batch_size]
+            encoded = tokenizer(batch, return_tensors="pt", padding=True)
+            if device is not None:
+                encoded = {k: v.to(device) for k, v in encoded.items()}
+            input_len = encoded["input_ids"].shape[1]
+            t0 = time.perf_counter()
+            with torch.no_grad():
+                output = model.generate(
+                    **encoded,
+                    max_new_tokens=max_new_tokens,
+                    do_sample=False,
+                    pad_token_id=pad_id,
+                    eos_token_id=tokenizer.eos_token_id,
+                )
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            sequences = getattr(output, "sequences", output)
+            if hasattr(sequences, "detach"):
+                sequences = sequences.detach().cpu()
+            if hasattr(sequences, "tolist"):
+                sequences = sequences.tolist()
+            for row_ids in sequences:
+                text = tokenizer.decode(row_ids[input_len:], skip_special_tokens=True)
+                generated += _count_tokens(tokenizer, text)
+                latencies_ms.append(elapsed_ms / max(1, len(batch)))
+    finally:
+        tokenizer.padding_side = old_side
+    wall_s = time.perf_counter() - wall_start
+    summary = summarize_benchmark(
+        latencies_ms,
+        generated,
+        wall_s,
+        _cuda_peak_memory_mb(),
+        n=len(tickets),
+        prompt_tokens=prompt_total,
+        max_new_tokens=max_new_tokens,
+        device=_device_name(),
+        batch_size=batch_size,
+    )
+    summary["amortized_p50_ms"] = summary.get("p50_ms")
+    summary["amortized_p95_ms"] = summary.get("p95_ms")
+    summary["requests_per_s"] = round(len(tickets) / wall_s, 4) if wall_s > 0 else 0.0
+    return summary
