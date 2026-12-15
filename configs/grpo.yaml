@@ -3,13 +3,13 @@ model_id: artifacts/sft_dpo/final_model
 dataset_path: data/tickets/train.jsonl
 output_dir: artifacts/sft_dpo_grpo
 lora: true
-lora_r: 16
-lora_alpha: 32
+lora_r: 32
+lora_alpha: 64
 lora_dropout: 0.05
-limit: 800
+limit: 2000
 max_message_chars: 400
 num_generations: 4
-max_completion_length: 256
+max_completion_length: 384
 temperature: 0.9
 beta: 0.04
 per_device_train_batch_size: 4
@@ -26,3 +26,7 @@ seed: 42
 bf16: true
 gradient_checkpointing: true
 use_vllm: false
+multiturn: true
+max_tool_tokens: 128
+max_answer_tokens: 96
+top_p: 0.95

@@ -126,22 +126,28 @@ def _is_invalid_json(error: str | None) -> bool:
     )
 
 
-def score_generation(
-    text: str,
+def _score_parts(
+    tool_text: str,
+    final_reply: str,
     ticket: dict[str, Any],
-    order_ids: set[str] | None = None,
+    known_order_ids: set[str],
+    response_tokens: int,
 ) -> dict[str, Any]:
-    """Score one model generation against one ticket's verifiable reward."""
-    known_order_ids = default_order_ids() if order_ids is None else set(order_ids)
+    """Score parsed tool turn + final answer against one ticket's verifiable reward.
+
+    Used by both single-turn `score_generation` (reply parsed from the same
+    completion) and multi-turn GRPO rollouts (final answer generated after the
+    simulated tool response).
+    """
     gold = ticket.get("gold") if isinstance(ticket.get("gold"), dict) else ticket
     gold_calls = [c for c in (gold.get("tool_calls") or []) if isinstance(c, dict)]
     facts = [f for f in (gold.get("final_answer_facts") or []) if isinstance(f, str)]
 
-    parsed = parse_generation(text)
+    parsed = parse_generation(tool_text)
     calls = parsed["tool_calls"]
-    reply = parsed["reply"]
     parse_error = parsed["parse_error"]
     invalid_calls = parsed["invalid_calls"]
+    reply = final_reply if isinstance(final_reply, str) else ""
 
     valid_call = bool(calls) and all(
         _call_valid(call, known_order_ids) for call in calls
@@ -165,7 +171,7 @@ def score_generation(
         fact.lower() in reply_lower for fact in facts
     )
 
-    cleaned = SPECIAL_TOKEN_RE.sub("", text if isinstance(text, str) else "")
+    cleaned = SPECIAL_TOKEN_RE.sub("", tool_text if isinstance(tool_text, str) else "")
     native_marker = "<tool_call>" in cleaned
     first_marker = cleaned.find("<tool_call>")
     no_leading_prose = first_marker >= 0 and cleaned[:first_marker].strip() == ""
@@ -207,7 +213,6 @@ def score_generation(
         + penalties
     )
 
-    response_tokens = len((text if isinstance(text, str) else "").split())
     empty_call = (len(calls) == 0) or all(
         isinstance(call.get("arguments"), dict) and not call["arguments"]
         for call in calls
@@ -229,8 +234,44 @@ def score_generation(
         "empty_call": empty_call,
         "call_count": len(calls),
         "reply_tokens": reply_tokens,
-        "response_tokens": response_tokens,
+        "response_tokens": int(response_tokens),
     }
+
+
+def score_generation(
+    text: str,
+    ticket: dict[str, Any],
+    order_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """Score one single-turn generation against one ticket's verifiable reward."""
+    known_order_ids = default_order_ids() if order_ids is None else set(order_ids)
+    parsed = parse_generation(text)
+    return _score_parts(
+        text if isinstance(text, str) else "",
+        parsed["reply"],
+        ticket,
+        known_order_ids,
+        len((text if isinstance(text, str) else "").split()),
+    )
+
+
+def score_trajectory(
+    tool_text: str,
+    final_answer: str,
+    ticket: dict[str, Any],
+    order_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """Score a multi-turn rollout: tool-call turn + final answer after tool results."""
+    known_order_ids = default_order_ids() if order_ids is None else set(order_ids)
+    tool_text = tool_text if isinstance(tool_text, str) else ""
+    final_answer = final_answer if isinstance(final_answer, str) else ""
+    return _score_parts(
+        tool_text,
+        final_answer,
+        ticket,
+        known_order_ids,
+        len(tool_text.split()) + len(final_answer.split()),
+    )
 
 
 def _mean(values: list[float]) -> float:

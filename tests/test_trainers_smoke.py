@@ -264,3 +264,39 @@ def test_merge_and_save_tiny(tmp_path, tiny):
     merged = AutoModelForCausalLM.from_pretrained(str(merged_dir), dtype="float32")
     assert merged.config.hidden_size == 32
     assert AutoTokenizer.from_pretrained(str(merged_dir)).eos_token_id is not None
+
+
+def test_run_grpo_tiny_multiturn_rollout(tmp_path, short_rows):
+    data_path = write_rows(tmp_path / "train2.jsonl", short_rows[:2])
+    out = tmp_path / "grpo_mt"
+    cfg = {
+        "model_id": "tiny",
+        "dataset_path": str(data_path),
+        "output_dir": str(out),
+        "lora": True,
+        "lora_r": 4,
+        "lora_alpha": 8,
+        "lora_dropout": 0.0,
+        "num_generations": 2,
+        "max_completion_length": 32,
+        "max_tool_tokens": 8,
+        "max_answer_tokens": 8,
+        "multiturn": True,
+        "temperature": 0.8,
+        "max_steps": 1,
+        "per_device_train_batch_size": 2,
+        "learning_rate": 0.001,
+        "use_cpu": True,
+        "seed": 0,
+        "logging_steps": 1,
+        "limit": 2,
+    }
+    result = run_grpo(cfg)
+    assert result["status"] == "completed"
+    state = json.loads((out / "state.json").read_text(encoding="utf-8"))
+    assert state["stage"] == "grpo" and state["step"] == 1
+    assert "reward_telemetry" in state
+    assert (out / "config_used.json").exists()
+    snapshot = json.loads((out / "config_used.json").read_text(encoding="utf-8"))
+    assert snapshot["stage"] == "grpo" and snapshot["config"]["multiturn"] is True
+    assert (out / "adapter" / "adapter_config.json").exists()

@@ -314,3 +314,50 @@ def test_build_dpo_rejects_eval_tickets(tokenizer, train_rows):
     fake_split["split"] = "eval"
     with pytest.raises(ValueError):
         build_dpo_pairs([fake_split], tokenizer, seed=0)
+
+
+def test_score_trajectory_multiturn_facts_from_final_answer():
+    from posttrain.reward import score_trajectory
+
+    ticket = lookup_ticket()
+    tool_text = native_call("lookup_order", {"order_id": "ORD-1001"})
+    score = score_trajectory(tool_text, final_answer_text(ticket), ticket, ORDER_IDS)
+    assert score["valid_call"] == 1.0
+    assert score["tool_name_exact"] == 1.0
+    assert score["args_exact"] == 1.0
+    assert score["facts_complete"] == 1.0
+    assert score["format_ok"] == 1.0
+    assert score["penalties"] == 0.0
+    assert score["total"] == pytest.approx(3.2)
+
+    no_facts = score_trajectory(tool_text, "I completed your request.", ticket, ORDER_IDS)
+    assert no_facts["valid_call"] == 1.0
+    assert no_facts["facts_complete"] == 0.0
+    assert no_facts["total"] == pytest.approx(2.7)
+
+    missing_reply = score_trajectory(tool_text, "", ticket, ORDER_IDS)
+    assert missing_reply["facts_complete"] == 0.0
+    assert missing_reply["penalties"] <= -0.3
+
+
+def test_make_grpo_reward_multiturn_telemetry_facts_complete(monkeypatch):
+    from posttrain.trainers import make_grpo_reward
+
+    rows = []
+    reward_fn = make_grpo_reward(log_rows=rows)
+    ticket = lookup_ticket()
+    tool_text = native_call("lookup_order", {"order_id": "ORD-1001"})
+    final_text = final_answer_text(ticket)
+    rewards = reward_fn(
+        prompts=["p", "p"],
+        completions=["ignored", "ignored"],
+        ticket_json=[json.dumps(ticket), json.dumps(ticket)],
+        tool_call_texts=[tool_text, '{"name": "lookup_order", "arguments": {bad}}'],
+        final_answers=[final_text, "I could not find it."],
+    )
+    assert rewards[0] > rewards[1]
+    assert rewards[0] == pytest.approx(3.2)
+    assert rows[0]["facts_complete"] == 1.0
+    assert rows[0]["multi_turn"] is True
+    metrics = reward_hacking_metrics(rows)
+    assert metrics["mean_facts_complete"] > 0.0
