@@ -1,7 +1,8 @@
 # Colab quickstart
 
 See [RUNBOOK.md](RUNBOOK.md) for the full click-by-click guide, budget table,
-resume recovery and troubleshooting.
+resume recovery and troubleshooting. A real Tesla T4 run completed all stages
+(B0–B4); see `reports/colab-status.md` and `reports/final-comparison.md`.
 
 - Notebook: `colab/ProjectB_ToolCall_Posttrain.ipynb`
 - Setup: `bash colab/setup.sh` (installs `requirements-colab.txt`, keeps

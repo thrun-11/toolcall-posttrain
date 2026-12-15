@@ -26,6 +26,25 @@ TINY_SPEC = {
 }
 
 
+def cuda_bf16_native() -> bool:
+    """True only when the CUDA device has native bf16 (capability >= 8.0).
+
+    Newer PyTorch reports `is_bf16_supported() == True` on T4 via emulation,
+    which breaks mixed float32/bf16 matmuls (e.g. TRL chunked logprob backward).
+    """
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return False
+        try:
+            return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+        except TypeError:
+            return torch.cuda.get_device_capability()[0] >= 8
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def apply_lora(model: Any, r: int = 16, alpha: int = 32, dropout: float = 0.05):
     """Wrap a causal LM with LoRA adapters on all attention/MLP projections."""
     from peft import LoraConfig, get_peft_model
@@ -96,11 +115,7 @@ def load_model_and_tokenizer(
 
     cuda_dtype = None
     if torch.cuda.is_available():
-        cuda_dtype = (
-            torch.bfloat16
-            if getattr(torch.cuda, "is_bf16_supported", lambda: False)()
-            else torch.float16
-        )
+        cuda_dtype = torch.bfloat16 if cuda_bf16_native() else torch.float16
     kwargs: dict[str, Any] = {"trust_remote_code": trust_remote_code}
     if quantize_4bit:
         if not torch.cuda.is_available():

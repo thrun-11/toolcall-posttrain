@@ -244,9 +244,8 @@ def _apply_common_overrides(
         cfg["max_steps"] = int(args.max_steps)
         cfg.pop("num_train_epochs", None)
     if args.train_limit is not None:
-        if "limit" in cfg:
-            cfg["limit"] = int(args.train_limit)
-        if cfg.get("stage") == "dpo":
+        cfg["limit"] = int(args.train_limit)
+        if cfg.get("stage") == "dpo" or "max_tickets" in cfg:
             cfg["max_tickets"] = max(1, int(args.train_limit) // 5)
     if getattr(args, "max_length", None) is not None:
         cfg["max_length"] = int(args.max_length)
@@ -255,12 +254,10 @@ def _apply_common_overrides(
     else:
         import torch
 
-        bf16_ok = bool(
-            torch.cuda.is_available()
-            and getattr(torch.cuda, "is_bf16_supported", lambda: False)()
-        )
+        from posttrain.model import cuda_bf16_native
+
         if torch.cuda.is_available():
-            if bf16_ok:
+            if cuda_bf16_native():
                 cfg["bf16"] = True
                 cfg.pop("fp16", None)
             else:
@@ -361,7 +358,13 @@ def _run_quantize(
     from transformers import AutoTokenizer
 
     from posttrain.benchmark import benchmark_throughput
-    from posttrain.quantize import bnb_config_kwargs, build_bnb_config, quantize_bnb
+    from posttrain.quantize import (
+        bnb_config_kwargs,
+        build_bnb_config,
+        effective_compute_dtype,
+        jsonable_bnb_config,
+        quantize_bnb,
+    )
     from scripts.eval_stage import evaluate_stage, load_tickets
 
     report_stage = "quantized"
@@ -437,7 +440,11 @@ def _run_quantize(
         "base_model": source_dir,
         "method": "bitsandbytes_nf4",
         "load_in_4bit": True,
-        "bnb_config": bnb_config_kwargs(load_in_4bit=True),
+        "bnb_config": jsonable_bnb_config(
+            bnb_config_kwargs(
+                load_in_4bit=True, compute_dtype=effective_compute_dtype("bfloat16")
+            )
+        ),
         "eval": {
             "n": summary.get("n"),
             "success_rate": summary.get("success_rate"),

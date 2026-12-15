@@ -50,6 +50,19 @@ def bnb_config_kwargs(
     }
 
 
+def effective_compute_dtype(compute_dtype: str = "bfloat16") -> "str":
+    """Resolve the compute dtype bitsandbytes will actually use on this GPU."""
+    if compute_dtype in ("bfloat16", "bf16"):
+        try:
+            from posttrain.model import cuda_bf16_native
+
+            if not cuda_bf16_native():
+                return "float16"
+        except Exception:  # noqa: BLE001
+            pass
+    return compute_dtype
+
+
 def build_bnb_config(
     load_in_4bit: bool = True,
     quant_type: str = "nf4",
@@ -108,15 +121,7 @@ def quantize_bnb(
 
     if not torch.cuda.is_available():
         raise RuntimeError("bitsandbytes quantization requires a CUDA device")
-    if compute_dtype in ("bfloat16", "bf16") and hasattr(
-        torch.cuda, "is_bf16_supported"
-    ):
-        try:
-            bf16_ok = bool(torch.cuda.is_bf16_supported())
-        except Exception:  # noqa: BLE001 - mocked/uninitialized CUDA
-            bf16_ok = True
-        if not bf16_ok:
-            compute_dtype = "float16"
+    compute_dtype = effective_compute_dtype(compute_dtype)
     resolved_id = model_id or _model_id_of(model)
     config = build_bnb_config(
         load_in_4bit=load_in_4bit,
@@ -141,6 +146,17 @@ def quantize_bnb(
     return quantized
 
 
+def jsonable_bnb_config(kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Convert a bnb_config_kwargs dict (incl. torch.dtype) to JSON-safe values."""
+    out: dict[str, Any] = {}
+    for key, value in kwargs.items():
+        if isinstance(value, (bool, int, float, str)) or value is None:
+            out[key] = value
+        else:
+            out[key] = str(value).replace("torch.", "")
+    return out
+
+
 def quantization_report(
     base_model: str,
     method: str = "bitsandbytes_nf4",
@@ -152,7 +168,7 @@ def quantization_report(
         "base_model": base_model,
         "method": method,
         "load_in_4bit": bool(load_in_4bit),
-        "bnb_config": bnb_config_kwargs(load_in_4bit=load_in_4bit),
+        "bnb_config": jsonable_bnb_config(bnb_config_kwargs(load_in_4bit=load_in_4bit)),
     }
     report.update(extra)
     return report

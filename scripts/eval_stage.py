@@ -89,7 +89,9 @@ def _generate_batch(
     tokenizer.padding_side = "left"
     device = getattr(model, "device", None)
     try:
-        for start in range(0, len(prompts), batch_size):
+        batches = list(range(0, len(prompts), batch_size))
+        wall_start = time.perf_counter()
+        for batch_index, start in enumerate(batches):
             batch = prompts[start : start + batch_size]
             encoded = tokenizer(batch, return_tensors="pt", padding=True)
             if device is not None:
@@ -115,6 +117,14 @@ def _generate_batch(
                     tokenizer.decode(row_ids[input_len:], skip_special_tokens=True)
                 )
                 batch_ms.append(elapsed_ms / max(1, len(batch)))
+            done = batch_index + 1
+            if done % 10 == 0 or done == len(batches):
+                print(
+                    f"EVAL_PROGRESS batch {done}/{len(batches)} "
+                    f"elapsed_s={time.perf_counter() - wall_start:.1f}",
+                    file=sys.stderr,
+                    flush=True,
+                )
     finally:
         tokenizer.padding_side = old_side
     return texts, batch_ms

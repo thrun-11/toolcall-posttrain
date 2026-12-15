@@ -36,6 +36,8 @@ def test_bnb_config_kwargs_nf4_and_8bit():
     rep = quantization_report("some/model")
     assert rep["method"] == "bitsandbytes_nf4"
     assert rep["bnb_config"]["bnb_4bit_quant_type"] == "nf4"
+    assert rep["bnb_config"]["bnb_4bit_compute_dtype"] == "bfloat16"
+    json.dumps(rep)  # report must be JSON serializable
 
 
 def test_quantize_bnb_requires_cuda(monkeypatch):
