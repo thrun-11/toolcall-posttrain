@@ -1,0 +1,260 @@
+{
+  "comparison_md": "artifacts/tiny/comparison.md",
+  "eval_ticket_ids": [
+    "t-eval-0001",
+    "t-eval-0002",
+    "t-eval-0003",
+    "t-eval-0004",
+    "t-eval-0005",
+    "t-eval-0006",
+    "t-eval-0007",
+    "t-eval-0008",
+    "t-eval-0009",
+    "t-eval-0010",
+    "t-eval-0011",
+    "t-eval-0012",
+    "t-eval-0013",
+    "t-eval-0014",
+    "t-eval-0015",
+    "t-eval-0016",
+    "t-eval-0017",
+    "t-eval-0018",
+    "t-eval-0019",
+    "t-eval-0020"
+  ],
+  "label": "SYNTHETIC TINY-MODEL DRY RUN - NOT A REAL BENCHMARK RESULT",
+  "limit": 20,
+  "notes": "Random tiny model trained for 1-2 CPU steps on a tiny train subset. Metrics only validate the pipeline and are not benchmark results; real-model GPU stages remain pending in T8/T9.",
+  "predictions": {
+    "base": "artifacts/tiny/predictions_base.jsonl",
+    "sft": "artifacts/tiny/predictions_sft.jsonl",
+    "sft_dpo": "artifacts/tiny/predictions_sft_dpo.jsonl",
+    "sft_dpo_grpo": "artifacts/tiny/predictions_sft_dpo_grpo.jsonl"
+  },
+  "seed": 0,
+  "stages": {
+    "base": {
+      "abstention_recall": 0.0,
+      "arg_exact_rate": 0.0,
+      "errors": 0,
+      "false_escalation_rate": 0.0,
+      "final_answer_ok_rate": 0.0,
+      "hallucinated_call_rate": 0.0,
+      "mean_prompt_tokens": 512.75,
+      "mean_response_tokens": 12.1,
+      "n": 20,
+      "p50_ms": 8.463,
+      "p95_ms": 9.084,
+      "per_category": {
+        "escalation": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "order_status": {
+          "n": 20,
+          "success_rate": 0.0
+        },
+        "product_search": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "refund_eligibility": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "unanswerable": {
+          "n": 0,
+          "success_rate": 0.0
+        }
+      },
+      "success_rate": 0.0,
+      "tool_selection_accuracy": 0.0
+    },
+    "sft": {
+      "abstention_recall": 0.0,
+      "arg_exact_rate": 0.0,
+      "errors": 0,
+      "false_escalation_rate": 0.0,
+      "final_answer_ok_rate": 0.0,
+      "hallucinated_call_rate": 0.0,
+      "mean_prompt_tokens": 512.75,
+      "mean_response_tokens": 12.0,
+      "n": 20,
+      "p50_ms": 8.621,
+      "p95_ms": 11.839,
+      "per_category": {
+        "escalation": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "order_status": {
+          "n": 20,
+          "success_rate": 0.0
+        },
+        "product_search": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "refund_eligibility": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "unanswerable": {
+          "n": 0,
+          "success_rate": 0.0
+        }
+      },
+      "success_rate": 0.0,
+      "tool_selection_accuracy": 0.0
+    },
+    "sft_dpo": {
+      "abstention_recall": 0.0,
+      "arg_exact_rate": 0.0,
+      "errors": 0,
+      "false_escalation_rate": 0.0,
+      "final_answer_ok_rate": 0.0,
+      "hallucinated_call_rate": 0.0,
+      "mean_prompt_tokens": 512.75,
+      "mean_response_tokens": 12.0,
+      "n": 20,
+      "p50_ms": 8.525,
+      "p95_ms": 8.707,
+      "per_category": {
+        "escalation": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "order_status": {
+          "n": 20,
+          "success_rate": 0.0
+        },
+        "product_search": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "refund_eligibility": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "unanswerable": {
+          "n": 0,
+          "success_rate": 0.0
+        }
+      },
+      "success_rate": 0.0,
+      "tool_selection_accuracy": 0.0
+    },
+    "sft_dpo_grpo": {
+      "abstention_recall": 0.0,
+      "arg_exact_rate": 0.0,
+      "errors": 0,
+      "false_escalation_rate": 0.0,
+      "final_answer_ok_rate": 0.0,
+      "hallucinated_call_rate": 0.0,
+      "mean_prompt_tokens": 512.75,
+      "mean_response_tokens": 12.0,
+      "n": 20,
+      "p50_ms": 8.544,
+      "p95_ms": 8.711,
+      "per_category": {
+        "escalation": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "order_status": {
+          "n": 20,
+          "success_rate": 0.0
+        },
+        "product_search": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "refund_eligibility": {
+          "n": 0,
+          "success_rate": 0.0
+        },
+        "unanswerable": {
+          "n": 0,
+          "success_rate": 0.0
+        }
+      },
+      "success_rate": 0.0,
+      "tool_selection_accuracy": 0.0
+    }
+  },
+  "synthetic": true,
+  "tiny_model": {
+    "hidden_size": 32,
+    "kind": "random Qwen3 config (offline)",
+    "num_attention_heads": 2,
+    "num_hidden_layers": 2
+  },
+  "training": {
+    "dpo": {
+      "state": {
+        "dataset_size": 4,
+        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft_dpo/final_model",
+        "loss_history": [
+          {
+            "loss": 0.6931471824645996,
+            "step": 1
+          }
+        ],
+        "resumed_from": null,
+        "stage": "dpo",
+        "status": "completed",
+        "step": 1,
+        "train_loss": 0.6931471824645996
+      },
+      "status": "completed"
+    },
+    "grpo": {
+      "error": null,
+      "state": {
+        "dataset_size": 2,
+        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft_dpo_grpo/final_model",
+        "loss_history": [
+          {
+            "loss": 0.0,
+            "step": 1
+          }
+        ],
+        "resumed_from": null,
+        "stage": "grpo",
+        "status": "completed",
+        "step": 1,
+        "train_loss": 0.0
+      },
+      "status": "completed"
+    },
+    "sft": {
+      "state": {
+        "dataset_size": 8,
+        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft/final_model",
+        "loss_history": [
+          {
+            "loss": 6.803388595581055,
+            "step": 1
+          },
+          {
+            "loss": 6.730454921722412,
+            "step": 2
+          }
+        ],
+        "resumed_from": null,
+        "stage": "sft",
+        "status": "completed",
+        "step": 2,
+        "train_loss": 6.766921758651733
+      },
+      "status": "completed"
+    }
+  },
+  "versions": {
+    "datasets": "5.2.0",
+    "peft": "0.22.0",
+    "torch": "2.15.0",
+    "transformers": "5.27.1",
+    "trl": "1.20.0"
+  }
+}
