@@ -1,0 +1,47 @@
+{
+  "cu_per_hour": 1.5,
+  "max_cu": 80.0,
+  "model_fallback": "Qwen/Qwen2.5-1.5B-Instruct",
+  "model_primary": "Qwen/Qwen3-1.7B",
+  "table": [
+    {
+      "cumulative_cu": 0.6,
+      "cumulative_l4_hours": 0.4,
+      "expected_cu": 0.6,
+      "expected_l4_hours": 0.4,
+      "stage": "base"
+    },
+    {
+      "cumulative_cu": 1.8,
+      "cumulative_l4_hours": 1.2,
+      "expected_cu": 1.2,
+      "expected_l4_hours": 0.8,
+      "stage": "sft"
+    },
+    {
+      "cumulative_cu": 3.3,
+      "cumulative_l4_hours": 2.2,
+      "expected_cu": 1.5,
+      "expected_l4_hours": 1.0,
+      "stage": "dpo"
+    },
+    {
+      "cumulative_cu": 5.55,
+      "cumulative_l4_hours": 3.7,
+      "expected_cu": 2.25,
+      "expected_l4_hours": 1.5,
+      "stage": "grpo"
+    },
+    {
+      "cumulative_cu": 6.15,
+      "cumulative_l4_hours": 4.1,
+      "expected_cu": 0.6,
+      "expected_l4_hours": 0.4,
+      "stage": "quantize"
+    }
+  ],
+  "totals": {
+    "cu": 6.15,
+    "l4_hours": 4.1
+  }
+}

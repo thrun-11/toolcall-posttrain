@@ -1,0 +1,48 @@
+{
+  "source": "Project A: ondevice-support-agent/reports/final-comparison.md (same 600-ticket eval set)",
+  "n": 600,
+  "rows": [
+    {
+      "id": "A-zero-shot",
+      "name": "Apple FM zero-shot",
+      "success_rate": 0.485,
+      "tool_selection_accuracy": 0.703,
+      "arg_exact_rate": 0.703,
+      "final_answer_ok_rate": 0.725,
+      "abstention_recall": 0.454,
+      "false_escalation_rate": 0.0,
+      "p50_ms": 1574.1,
+      "p95_ms": 2490.4
+    },
+    {
+      "id": "A-few-shot",
+      "name": "Apple FM few-shot",
+      "success_rate": 0.497,
+      "tool_selection_accuracy": 0.693,
+      "arg_exact_rate": 0.685,
+      "final_answer_ok_rate": 0.742,
+      "abstention_recall": 0.5,
+      "false_escalation_rate": 0.0,
+      "p50_ms": 1582.7,
+      "p95_ms": 2524.5
+    },
+    {
+      "id": "A-hybrid-routing",
+      "name": "Hybrid routing (tau=0.50)",
+      "success_rate": 0.803,
+      "coverage": 0.6,
+      "fast_success_rate": 0.994,
+      "mean_latency_ms": 749.7
+    },
+    {
+      "id": "A-classifier-coreml",
+      "name": "Distilled Core ML classifier",
+      "gold_accuracy": 0.997,
+      "pseudo_accuracy": 0.715,
+      "gold_macro_f1": 0.9967,
+      "int8_p50_ms": 1.873,
+      "int8_p95_ms": 1.907,
+      "size_mb": 63.85
+    }
+  ]
+}

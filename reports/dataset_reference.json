@@ -1,0 +1,20 @@
+{
+  "eval_categories": {
+    "escalation": 120,
+    "order_status": 120,
+    "product_search": 120,
+    "refund_eligibility": 120,
+    "unanswerable": 120
+  },
+  "eval_category_count": 5,
+  "eval_rows": 600,
+  "tool_count": 4,
+  "tools": [
+    "lookup_order",
+    "check_refund_eligibility",
+    "search_products",
+    "escalate_to_human"
+  ],
+  "train_rows": 2400,
+  "unlabeled_rows": 1200
+}

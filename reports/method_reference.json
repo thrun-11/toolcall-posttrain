@@ -1,0 +1,132 @@
+{
+  "configs": {
+    "dpo": {
+      "beta": 0.1,
+      "bf16": true,
+      "dataset_path": "data/tickets/train.jsonl",
+      "gradient_accumulation_steps": 4,
+      "gradient_checkpointing": true,
+      "learning_rate": 5e-05,
+      "limit": 2000,
+      "logging_steps": 10,
+      "lora": true,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "lora_r": 16,
+      "max_length": 2048,
+      "max_steps": 200,
+      "max_tickets": 800,
+      "model_id": "artifacts/sft/final_model",
+      "output_dir": "artifacts/sft_dpo",
+      "per_device_train_batch_size": 2,
+      "report_to": "none",
+      "save_steps": 100,
+      "save_strategy": "steps",
+      "save_total_limit": 2,
+      "seed": 42,
+      "stage": "dpo",
+      "warmup_steps": 10
+    },
+    "grpo": {
+      "beta": 0.04,
+      "bf16": true,
+      "dataset_path": "data/tickets/train.jsonl",
+      "gradient_accumulation_steps": 4,
+      "gradient_checkpointing": true,
+      "learning_rate": 1e-05,
+      "limit": 800,
+      "logging_steps": 5,
+      "lora": true,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "lora_r": 16,
+      "max_completion_length": 256,
+      "max_message_chars": 400,
+      "max_steps": 150,
+      "model_id": "artifacts/sft_dpo/final_model",
+      "num_generations": 4,
+      "output_dir": "artifacts/sft_dpo_grpo",
+      "per_device_train_batch_size": 4,
+      "report_to": "none",
+      "save_steps": 50,
+      "save_strategy": "steps",
+      "save_total_limit": 2,
+      "seed": 42,
+      "stage": "grpo",
+      "temperature": 0.9,
+      "use_vllm": false,
+      "warmup_steps": 10
+    },
+    "sft": {
+      "bf16": true,
+      "dataset_path": "data/tickets/train.jsonl",
+      "gradient_accumulation_steps": 8,
+      "gradient_checkpointing": true,
+      "learning_rate": 0.0002,
+      "logging_steps": 10,
+      "lora": true,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "lora_r": 16,
+      "max_length": 2048,
+      "model_id": "Qwen/Qwen3-1.7B",
+      "num_train_epochs": 2,
+      "output_dir": "artifacts/sft",
+      "per_device_train_batch_size": 2,
+      "quantize_4bit": true,
+      "report_to": "none",
+      "save_steps": 200,
+      "save_strategy": "steps",
+      "save_total_limit": 2,
+      "seed": 42,
+      "stage": "sft",
+      "warmup_steps": 20
+    }
+  },
+  "max_calls": 3,
+  "max_reply_tokens": 200,
+  "model": {
+    "adaptation": {
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "lora_r": 16,
+      "method": "lora",
+      "quantize_4bit": true,
+      "target_modules": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj"
+      ]
+    },
+    "fallback": {
+      "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+      "reason": "Used only if Qwen3 template/tool-parser/TRL integration issues arise."
+    },
+    "local_smoke": {
+      "description": "Random Qwen3 config (hidden 32, 2 layers, 2 heads), CPU-only, no downloads.",
+      "model_id": "tiny"
+    },
+    "primary": {
+      "model_id": "Qwen/Qwen3-1.7B",
+      "reason": "Native Qwen3 tool-call chat template, small enough for QLoRA on a Colab L4."
+    }
+  },
+  "reward_penalties": {
+    "empty_or_hallucinated_args": -0.5,
+    "invalid_json": -0.5,
+    "long_reply": -0.2,
+    "missing_final_answer": -0.3,
+    "too_many_calls": -0.3
+  },
+  "reward_weights": {
+    "args_exact": 1.0,
+    "facts_complete": 0.5,
+    "format_ok": 0.2,
+    "tool_name_exact": 0.5,
+    "valid_call": 1.0
+  }
+}

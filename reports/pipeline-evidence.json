@@ -1,0 +1,9 @@
+{
+  "eval_rows": 600,
+  "note": "Local CPU measurements (pytest and synthetic tiny dry-run). Updated after verification; not a GPU benchmark.",
+  "pytest_passed": 108,
+  "pytest_seconds": 20.43,
+  "tiny_dry_run_seconds": 5.15,
+  "tiny_eval_limit": 20,
+  "train_rows": 2400
+}
