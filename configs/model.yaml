@@ -1,0 +1,17 @@
+# Model choice for Project B (recorded per spec section 5).
+primary:
+  model_id: Qwen/Qwen3-1.7B
+  reason: Native Qwen3 tool-call chat template, small enough for QLoRA on a Colab L4.
+fallback:
+  model_id: Qwen/Qwen2.5-1.5B-Instruct
+  reason: Used only if Qwen3 template/tool-parser/TRL integration issues arise.
+adaptation:
+  method: lora
+  quantize_4bit: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+local_smoke:
+  model_id: tiny
+  description: Random Qwen3 config (hidden 32, 2 layers, 2 heads), CPU-only, no downloads.

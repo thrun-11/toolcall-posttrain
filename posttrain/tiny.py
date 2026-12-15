@@ -58,29 +58,39 @@ TINY_CHAT_TEMPLATE = """{%- for message in messages %}
 """
 
 
-def build_tiny_tokenizer(vocab_size: int = 320) -> PreTrainedTokenizerFast:
-    """Build a small byte-level BPE tokenizer with a tool-aware chat template."""
+def build_tiny_tokenizer(vocab_size: int = 1200) -> PreTrainedTokenizerFast:
+    """Build a small byte-level BPE tokenizer with a tool-aware chat template.
+
+    The BPE merges are trained on the tool schemas, chat template and a few
+    ticket strings so prompts stay compact without downloading anything.
+    """
+    import json
+    from pathlib import Path
+
+    from posttrain.format import SYSTEM_PROMPT
+    from posttrain.tools import TOOL_SCHEMAS
+
     tokenizer = Tokenizer(models.BPE(unk_token="<unk>"))
     tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tokenizer.decoder = decoders.ByteLevel()
     alphabet = "".join(chr(i) for i in range(32, 127)) + "\n\t"
-    corpus = " ".join(
-        [
-            alphabet,
-            "You are a helpful customer support assistant. Use the provided tools.",
-            "lookup_order check_refund_eligibility search_products escalate_to_human",
-            "order_id reason query status shipped delivered processing cancelled returned",
-            "ORD-1001 ORD-1002 ORD-1003 ORD-1004 ORD-1005 ORD-1006 ORD-1007 ORD-1008",
-            "2026-12-15 2026-12-18 2026-12-19 damaged wrong_item late_delivery changed_mind",
-        ]
-        * 4
-    )
+    chunks = [alphabet, SYSTEM_PROMPT, TINY_CHAT_TEMPLATE]
+    chunks.extend(json.dumps(schema) for schema in TOOL_SCHEMAS)
+    train_path = Path(__file__).resolve().parents[1] / "data" / "tickets" / "train.jsonl"
+    if train_path.exists():
+        with train_path.open("r", encoding="utf-8") as handle:
+            for index, line in enumerate(handle):
+                if index >= 50:
+                    break
+                row = json.loads(line)
+                chunks.append(row.get("message", ""))
+                chunks.append(json.dumps(row.get("gold", {})))
     trainer = trainers.BpeTrainer(
         vocab_size=vocab_size,
         special_tokens=SPECIAL_TOKENS,
         initial_alphabet=list(set(alphabet)),
     )
-    tokenizer.train_from_iterator([corpus], trainer=trainer)
+    tokenizer.train_from_iterator(["\n".join(chunks)], trainer=trainer)
     fast = PreTrainedTokenizerFast(
         tokenizer_object=tokenizer,
         unk_token="<unk>",
