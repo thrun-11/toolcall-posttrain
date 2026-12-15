@@ -22,7 +22,7 @@ from posttrain.model import (
     load_tiny_model,
     save_final_model,
 )
-from posttrain.reward import score_generation
+from posttrain.reward import reward_hacking_metrics, score_generation
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAIN_PATH = ROOT / "data" / "tickets" / "train.jsonl"
@@ -111,18 +111,8 @@ def _load_model_for_stage(cfg: dict[str, Any]):
     seed = int(cfg.get("seed", 0))
     if model_id in ("tiny", "tiny-qwen3", "tiny-random"):
         return load_tiny_model(seed=seed)
-    path = Path(model_id)
-    if path.is_dir():
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-
-        tokenizer = AutoTokenizer.from_pretrained(str(path))
-        if tokenizer.pad_token is None:
-            tokenizer.pad_token = tokenizer.eos_token
-        try:
-            model = AutoModelForCausalLM.from_pretrained(str(path), dtype="float32")
-        except TypeError:
-            model = AutoModelForCausalLM.from_pretrained(str(path), torch_dtype="float32")
-        return model, tokenizer
+    # HF ids and local merged model dirs both load through the same path:
+    # CPU -> float32, CUDA -> bf16/fp16 (or NF4 when quantize_4bit=True).
     return load_model_and_tokenizer(
         model_id,
         quantize_4bit=bool(cfg.get("quantize_4bit", False)),
@@ -178,6 +168,7 @@ def _finish_stage(
     decision: dict[str, Any],
     dataset_size: int,
     train_output: Any,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     final_dir = output_dir / "final_model"
     save_final_model(trainer.model, tokenizer, final_dir)
@@ -195,6 +186,7 @@ def _finish_stage(
         dataset_size=dataset_size,
         resumed_from=decision.get("resume_from_checkpoint"),
         loss_history=history,
+        **(extra or {}),
     )
     return {
         "stage": stage,
@@ -299,8 +291,15 @@ def run_dpo(cfg: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def make_grpo_reward(order_ids_set: set[str] | None = None) -> Callable[..., list[float]]:
-    """TRL 1.20 GRPO reward callable using extra `ticket_json` columns."""
+def make_grpo_reward(
+    order_ids_set: set[str] | None = None,
+    log_rows: list[dict[str, Any]] | None = None,
+) -> Callable[..., list[float]]:
+    """TRL 1.20 GRPO reward callable using extra `ticket_json` columns.
+
+    When `log_rows` is supplied, compact per-completion reward-hacking
+    telemetry rows are appended for each scored generation.
+    """
 
     def reward_fn(
         prompts: Any = None,
@@ -321,9 +320,27 @@ def make_grpo_reward(order_ids_set: set[str] | None = None) -> Callable[..., lis
                 text = str(completion)
             if index < len(tickets):
                 ticket = json.loads(tickets[index]) if isinstance(tickets[index], str) else tickets[index]
-                rewards.append(
-                    float(score_generation(text, ticket, order_ids_set)["total"])
-                )
+                scored = score_generation(text, ticket, order_ids_set)
+                rewards.append(float(scored["total"]))
+                if log_rows is not None:
+                    log_rows.append(
+                        {
+                            "ticket_id": ticket.get("id") if isinstance(ticket, dict) else None,
+                            "tool_calls": int(len(scored.get("tool_calls") or [])),
+                            "call_count": int(scored.get("call_count", 0)),
+                            "invalid_json": bool(scored.get("invalid_json")),
+                            "empty_call": bool(scored.get("empty_call")),
+                            "reply_tokens": int(scored.get("reply_tokens", 0)),
+                            "response_tokens": int(scored.get("response_tokens", 0)),
+                            "valid_call": float(scored["valid_call"]),
+                            "tool_name_exact": float(scored["tool_name_exact"]),
+                            "args_exact": float(scored["args_exact"]),
+                            "facts_complete": float(scored["facts_complete"]),
+                            "format_ok": float(scored["format_ok"]),
+                            "penalties": float(scored["penalties"]),
+                            "total": float(scored["total"]),
+                        }
+                    )
             else:
                 rewards.append(0.0)
         return rewards
@@ -356,7 +373,9 @@ def run_grpo(
     )
     if len(dataset) == 0:
         raise ValueError("empty GRPO dataset")
-    reward_fn = reward_fn or make_grpo_reward()
+    telemetry_rows: list[dict[str, Any]] = []
+    if reward_fn is None:
+        reward_fn = make_grpo_reward(log_rows=telemetry_rows)
     args_kwargs = _config_kwargs(GRPOConfig, cfg, output_dir)
     args_kwargs.setdefault("num_generations", 2)
     args_kwargs.setdefault("max_completion_length", 16)
@@ -381,6 +400,22 @@ def run_grpo(
     except Exception as exc:
         write_state(output_dir, "grpo", 0, "failed", error=str(exc))
         raise
+    extra: dict[str, Any] = {}
+    if telemetry_rows:
+        telemetry_path = output_dir / "reward_telemetry.jsonl"
+        telemetry_path.write_text(
+            "".join(json.dumps(row, sort_keys=True) + "\n" for row in telemetry_rows),
+            encoding="utf-8",
+        )
+        extra["reward_telemetry_path"] = str(telemetry_path)
+        extra["reward_telemetry"] = reward_hacking_metrics(telemetry_rows)
     return _finish_stage(
-        trainer, tokenizer, output_dir, "grpo", decision, len(dataset), train_output
+        trainer,
+        tokenizer,
+        output_dir,
+        "grpo",
+        decision,
+        len(dataset),
+        train_output,
+        extra=extra,
     )

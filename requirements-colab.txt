@@ -1,0 +1,18 @@
+# Colab (Python 3.12 + CUDA) pins — mirrors requirements.txt for the training stack.
+# Do NOT reinstall torch: Colab's preinstalled CUDA torch is kept.
+# Verified against PyPI on 2026-12-15.
+transformers==5.27.1
+peft==0.22.0
+trl==1.20.0
+datasets==5.2.0
+accelerate==1.16.0
+tokenizers==0.23.3
+huggingface-hub==2.7.0
+numpy==2.5.5
+PyYAML==6.0.5
+# 4-bit QLoRA / NF4 quantization
+bitsandbytes==0.51.0
+# Evaluation-only optional frontend; NOT installed by default because it may
+# pull a different torch/wheel stack. Use HF generate (default) unless the
+# RUNBOOK troubleshooting section says to try vLLM.
+# vllm==0.35.0

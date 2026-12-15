@@ -105,6 +105,10 @@ def render_messages(
     }
     if tools:
         kwargs["tools"] = tools
+    template = getattr(tokenizer, "chat_template", "")
+    if isinstance(template, str) and "enable_thinking" in template:
+        # Qwen3 templates support this flag; keep prompts in non-thinking mode.
+        kwargs["enable_thinking"] = False
     try:
         return tokenizer.apply_chat_template(
             _hf_messages(messages, wrap_function=False), **kwargs
@@ -113,6 +117,7 @@ def render_messages(
         if not any(m.get("tool_calls") for m in messages):
             raise
         # Some templates expect OpenAI-style {"function": {"name", "arguments"}}.
+        kwargs.pop("enable_thinking", None)
         return tokenizer.apply_chat_template(
             _hf_messages(messages, wrap_function=True), **kwargs
         )

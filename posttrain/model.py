@@ -94,6 +94,13 @@ def load_model_and_tokenizer(
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
 
+    cuda_dtype = None
+    if torch.cuda.is_available():
+        cuda_dtype = (
+            torch.bfloat16
+            if getattr(torch.cuda, "is_bf16_supported", lambda: False)()
+            else torch.float16
+        )
     kwargs: dict[str, Any] = {"trust_remote_code": trust_remote_code}
     if quantize_4bit:
         if not torch.cuda.is_available():
@@ -103,12 +110,12 @@ def load_model_and_tokenizer(
         kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_compute_dtype=cuda_dtype or torch.bfloat16,
             bnb_4bit_use_double_quant=True,
         )
         kwargs["device_map"] = "auto"
     elif torch.cuda.is_available():
-        kwargs["dtype"] = torch.bfloat16
+        kwargs["dtype"] = cuda_dtype or torch.bfloat16
         kwargs["device_map"] = "auto"
     try:
         model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
