@@ -1,0 +1,49 @@
+{
+  "completed_at": "2026-12-15T08:01:19Z",
+  "dry_run": false,
+  "output_root": "/content/projectb_artifacts",
+  "stages": {
+    "base": {
+      "model": "Qwen/Qwen3-1.7B",
+      "skipped": false,
+      "status": "completed",
+      "success_rate": 0.5933333333333334,
+      "updated_at": "2026-12-15T06:27:58Z"
+    },
+    "dpo": {
+      "model_dir": "sft_dpo/final_model",
+      "status": "completed",
+      "success_rate": 0.81,
+      "train_loss": 0.08557934703033727,
+      "train_skipped": false,
+      "train_step": 60,
+      "updated_at": "2026-12-15T07:31:48Z"
+    },
+    "grpo": {
+      "model_dir": "sft_dpo_grpo/final_model",
+      "status": "completed",
+      "success_rate": 0.815,
+      "train_loss": 0.0013895509582734888,
+      "train_skipped": false,
+      "train_step": 40,
+      "updated_at": "2026-12-15T07:48:03Z"
+    },
+    "quantize": {
+      "report": "reports/quantization.json",
+      "skipped": false,
+      "status": "completed",
+      "success_rate": 0.69,
+      "updated_at": "2026-12-15T08:01:19Z"
+    },
+    "sft": {
+      "model_dir": "sft/final_model",
+      "status": "completed",
+      "success_rate": 0.7316666666666667,
+      "train_loss": 0.3610257920622826,
+      "train_skipped": false,
+      "train_step": 100,
+      "updated_at": "2026-12-15T07:04:27Z"
+    }
+  },
+  "updated_at": "2026-12-15T07:56:01Z"
+}

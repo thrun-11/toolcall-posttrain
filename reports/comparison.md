@@ -9,11 +9,11 @@ Project A `reports/final-comparison.md`, same 600-ticket eval set).
 
 | ID | Stage | Status | N | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| B0 | base Qwen3-1.7B base | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B1 | sft + LoRA SFT | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B2 | sft_dpo + DPO | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B3 | sft_dpo_grpo + GRPO (verifiable reward) | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B4 | quantized B3 merged, NF4 4-bit | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
+| B0 | base Qwen3-1.7B base | measured | 600 | 59.3% | 68.8% | 68.8% | 90.2% | 22.9% | 0.0% | 0.0% | 2766.0 | 3674.5 |
+| B1 | sft + LoRA SFT | measured | 600 | 73.2% | 74.5% | 74.5% | 96.2% | 42.5% | 0.0% | 0.0% | 339.4 | 412.6 |
+| B2 | sft_dpo + DPO | measured | 600 | 81.0% | 97.5% | 91.8% | 88.8% | 94.6% | 0.6% | 0.0% | 346.2 | 481.6 |
+| B3 | sft_dpo_grpo + GRPO (verifiable reward) | measured | 600 | 81.5% | 97.5% | 91.8% | 89.3% | 94.6% | 0.6% | 0.0% | 352.7 | 436.1 |
+| B4 | quantized B3 merged, NF4 4-bit | measured | 600 | 69.0% | 93.8% | 76.7% | 88.8% | 85.4% | 0.6% | 1.5% | 425.6 | 506.2 |
 
 Notes: B0–B4 share the same ticket set, tool simulator, parser and `eval/metrics.py` as Project A. Eval latency for B0–B4 is end-to-end tool-loop latency from the Colab run; when batched generation is used, `p50_ms`/`p95_ms` are amortized per-ticket batch latency, while `reports/throughput.md` reports single-request benchmark latency.
 
@@ -28,4 +28,4 @@ Notes: B0–B4 share the same ticket set, tool simulator, parser and `eval/metri
 
 ## Summary
 
-**Status: PENDING** — none of the Project B GPU stages (B0–B4) has a completed report yet. See `reports/colab-status.md` and the Colab runbook for the exact commands. The pipeline is verified locally by the CPU test suite and the labeled synthetic tiny dry run (`reports/tiny-dry-run.json`); no accuracy is fabricated.
+Measured Project B stages: base: 59.3% success; sft: 73.2% success; sft_dpo: 81.0% success; sft_dpo_grpo: 81.5% success; quantized: 69.0% success. Compare against Apple FM zero-shot and few-shot rows above.

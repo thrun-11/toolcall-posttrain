@@ -1,0 +1,44 @@
+{
+  "accuracy_delta": {
+    "quantized_success_rate": 0.69,
+    "reference_stage": "sft_dpo_grpo",
+    "reference_success_rate": 0.815,
+    "success_rate_delta": -0.125
+  },
+  "base_model": "sft_dpo_grpo/final_model (Colab)",
+  "benchmark": {
+    "device": "Tesla T4",
+    "max_new_tokens": 128,
+    "n": 50,
+    "p50_ms": 1632.185,
+    "p95_ms": 2110.745,
+    "path": "reports/benchmark_quantized.json",
+    "peak_memory_mb": 1397.36,
+    "tokens_per_s": 14.451
+  },
+  "bnb_config": {
+    "bnb_4bit_compute_dtype": "float16",
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "load_in_4bit": true
+  },
+  "device": {
+    "cuda": true,
+    "device": "Tesla T4",
+    "torch": "2.14.1+cu130"
+  },
+  "eval": {
+    "arg_exact_rate": 0.7666666666666667,
+    "errors": 9,
+    "n": 600,
+    "predictions_path": "reports/predictions/quantized.jsonl",
+    "report_path": "reports/quantized.json",
+    "success_rate": 0.69,
+    "tool_selection_accuracy": 0.9383333333333334
+  },
+  "gguf_export": "optional (scripts/export_gguf.sh); not run in this pass",
+  "load_in_4bit": true,
+  "method": "bitsandbytes_nf4",
+  "stage": "quantized",
+  "updated_at": "2026-12-15T08:01:19Z"
+}

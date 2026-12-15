@@ -1,0 +1,14 @@
+{
+  "empty_call_rate": 0.009375,
+  "invalid_json_rate": 0.0015625,
+  "mean_args_exact": 0.990625,
+  "mean_facts_complete": 0.0,
+  "mean_format_ok": 0.990625,
+  "mean_penalties": -0.29796875,
+  "mean_response_tokens": 7.90625,
+  "mean_tool_name_exact": 0.990625,
+  "mean_total": 2.37671875,
+  "mean_valid_call": 0.990625,
+  "n": 640,
+  "tool_call_rate": 0.990625
+}

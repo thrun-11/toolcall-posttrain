@@ -1,0 +1,93 @@
+{
+  "budget_table": [
+    {
+      "cumulative_cu": 0.6,
+      "cumulative_l4_hours": 0.4,
+      "expected_cu": 0.6,
+      "expected_l4_hours": 0.4,
+      "stage": "base"
+    },
+    {
+      "cumulative_cu": 1.8,
+      "cumulative_l4_hours": 1.2,
+      "expected_cu": 1.2,
+      "expected_l4_hours": 0.8,
+      "stage": "sft"
+    },
+    {
+      "cumulative_cu": 3.3,
+      "cumulative_l4_hours": 2.2,
+      "expected_cu": 1.5,
+      "expected_l4_hours": 1.0,
+      "stage": "dpo"
+    },
+    {
+      "cumulative_cu": 5.55,
+      "cumulative_l4_hours": 3.7,
+      "expected_cu": 2.25,
+      "expected_l4_hours": 1.5,
+      "stage": "grpo"
+    },
+    {
+      "cumulative_cu": 6.15,
+      "cumulative_l4_hours": 4.1,
+      "expected_cu": 0.6,
+      "expected_l4_hours": 0.4,
+      "stage": "quantize"
+    }
+  ],
+  "cu_per_hour": 1.5,
+  "gpu": {
+    "cuda": true,
+    "device": "Tesla T4",
+    "memory_gb": 14.6,
+    "torch": "2.14.1+cu130"
+  },
+  "max_cu": 80.0,
+  "runs": [
+    {
+      "at": "2026-12-15T06:27:58Z",
+      "cu": 0.6759,
+      "hours": 0.45062,
+      "stage": "base",
+      "status": "completed"
+    },
+    {
+      "at": "2026-12-15T07:04:27Z",
+      "cu": 0.5352,
+      "hours": 0.35677,
+      "stage": "sft",
+      "status": "completed"
+    },
+    {
+      "at": "2026-12-15T07:31:48Z",
+      "cu": 0.6482,
+      "hours": 0.43216,
+      "stage": "dpo",
+      "status": "completed"
+    },
+    {
+      "at": "2026-12-15T07:48:03Z",
+      "cu": 0.3749,
+      "hours": 0.24991,
+      "stage": "grpo",
+      "status": "completed"
+    },
+    {
+      "at": "2026-12-15T08:01:19Z",
+      "cu": 0.1485,
+      "hours": 0.09897,
+      "stage": "quantize",
+      "status": "completed"
+    }
+  ],
+  "started_at": "2026-12-15T07:50:05Z",
+  "status": "completed",
+  "totals_expected": {
+    "cu": 6.15,
+    "l4_hours": 4.1
+  },
+  "updated_at": "2026-12-15T08:01:19Z",
+  "used_cu": 2.383,
+  "used_hours": 1.58843
+}

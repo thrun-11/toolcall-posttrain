@@ -1,0 +1,35 @@
+{
+  "dataset_size": 2000,
+  "final_model": "sft_dpo/final_model",
+  "loss_history": [
+    {
+      "loss": 0.46640214920043943,
+      "step": 10
+    },
+    {
+      "loss": 0.028608474135398864,
+      "step": 20
+    },
+    {
+      "loss": 0.0006956670433282853,
+      "step": 30
+    },
+    {
+      "loss": 0.017513826489448547,
+      "step": 40
+    },
+    {
+      "loss": 0.00013013642746955155,
+      "step": 50
+    },
+    {
+      "loss": 0.00012582888593897222,
+      "step": 60
+    }
+  ],
+  "resumed_from": null,
+  "stage": "dpo",
+  "status": "completed",
+  "step": 60,
+  "train_loss": 0.08557934703033727
+}

@@ -9,7 +9,9 @@ SFT, DPO, then GRPO with a verifiable reward — and evaluates every stage on th
 without a run report are marked **PENDING** and carry no numbers. The tiny CPU dry run
 (`reports/tiny-dry-run.json`) is synthetic and is never presented as a benchmark result.
 
-GPU stage status: **PENDING** — none of B0–B4 has a completed GPU report yet. See `reports/colab-status.md` for status, exact commands and the CU budget.
+Colab run status: **completed** on Tesla T4 (Google Colab): 1.59 GPU-hours = 2.383 CU at 1.5 CU/hour (hard stop 80 CU). Details: `reports/colab-status.md`.
+
+Measured GPU stages: base, sft, sft_dpo, sft_dpo_grpo, quantized.
 
 ## Results (600-ticket eval set)
 
@@ -17,11 +19,11 @@ Full comparison with Project A baselines: `reports/final-comparison.md` (also `r
 
 | ID | Stage | Status | N | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| B0 | base Qwen3-1.7B base | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B1 | sft + LoRA SFT | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B2 | sft_dpo + DPO | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B3 | sft_dpo_grpo + GRPO (verifiable reward) | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
-| B4 | quantized B3 merged, NF4 4-bit | PENDING (not run) | — | — | — | — | — | — | — | — | — | — |
+| B0 | base Qwen3-1.7B base | measured | 600 | 59.3% | 68.8% | 68.8% | 90.2% | 22.9% | 0.0% | 0.0% | 2766.0 | 3674.5 |
+| B1 | sft + LoRA SFT | measured | 600 | 73.2% | 74.5% | 74.5% | 96.2% | 42.5% | 0.0% | 0.0% | 339.4 | 412.6 |
+| B2 | sft_dpo + DPO | measured | 600 | 81.0% | 97.5% | 91.8% | 88.8% | 94.6% | 0.6% | 0.0% | 346.2 | 481.6 |
+| B3 | sft_dpo_grpo + GRPO (verifiable reward) | measured | 600 | 81.5% | 97.5% | 91.8% | 89.3% | 94.6% | 0.6% | 0.0% | 352.7 | 436.1 |
+| B4 | quantized B3 merged, NF4 4-bit | measured | 600 | 69.0% | 93.8% | 76.7% | 88.8% | 85.4% | 0.6% | 1.5% | 425.6 | 506.2 |
 
 Project A reference rows (same 600-ticket eval, from `reports/project_a_reference.json`):
 
@@ -81,16 +83,16 @@ means) is logged during GRPO to `reward_telemetry.jsonl` and summarized in
 
 | ID | Model | Method | Eval | Report |
 | --- | --- | --- | --- | --- |
-| B0 | Qwen/Qwen3-1.7B | none (base) | 600-ticket eval | reports/base.json (or PENDING) |
-| B1 | B0 + LoRA | SFT | 600-ticket eval | reports/sft.json (or PENDING) |
-| B2 | B1 | + DPO | 600-ticket eval | reports/sft_dpo.json (or PENDING) |
-| B3 | B2 | + GRPO (verifiable reward) | 600-ticket eval | reports/sft_dpo_grpo.json (or PENDING) |
-| B4 | B3 merged | NF4 4-bit + throughput | 600-ticket eval | reports/quantized.json (or PENDING) |
+| B0 | Qwen/Qwen3-1.7B | none (base) | 600-ticket eval | reports/base.json (measured) |
+| B1 | B0 + LoRA | SFT | 600-ticket eval | reports/sft.json (measured) |
+| B2 | B1 | + DPO | 600-ticket eval | reports/sft_dpo.json (measured) |
+| B3 | B2 | + GRPO (verifiable reward) | 600-ticket eval | reports/sft_dpo_grpo.json (measured) |
+| B4 | B3 merged | NF4 4-bit + throughput | 600-ticket eval | reports/quantized.json (measured) |
 | B5 | tiny random Qwen config | SFT→DPO→GRPO smoke | small subset | reports/tiny-dry-run.json (synthetic) |
 
 ## Quantization and throughput
 
-**PENDING** — B4 has not been run; see `reports/throughput.md` for the planned measurement and limitations.
+NF4 4-bit quantized B4 scored **69.0%** success vs **81.5%** unquantized B3 (delta -12.5%); single-request benchmark on Tesla T4: 14.451 tokens/s, p50 1632.2 ms, p95 2110.7 ms, peak memory 1397.36 MB. See `reports/throughput.md`.
 
 ## Reproduction
 
@@ -125,6 +127,9 @@ Compute budget (`reports/compute_budget.json`): 4.1 expected L4-hours (6.15 CU a
   only checks pipeline correctness.
 - Eval latency in stage reports is end-to-end tool-loop latency; batched Colab evals
   report amortized per-ticket latency, not single-request latency.
+- The GPU run used the T4 fallback (L4 unavailable in the picker), 16-bit LoRA, and
+  reduced training steps (SFT 100, DPO 60, GRPO 40) with batched eval batch 16; a
+  full-config L4 rerun is the documented next step (`colab/RUNBOOK.md`).
 - Qwen3-1.7B is the primary model; `Qwen/Qwen2.5-1.5B-Instruct` is the fallback if a
   template/Tool-parser issue appears.
 - Reward shaping is rule-based over four tools; the reward and the Project A scorer
@@ -133,9 +138,9 @@ Compute budget (`reports/compute_budget.json`): 4.1 expected L4-hours (6.15 CU a
 
 ## Resume bullets
 
-- Built a complete verifiable-reward post-training pipeline for support tool-calling (SFT → DPO → GRPO) on a small open LLM, with leak-guarded datasets, a robust tool-call parser, and Project A-compatible evaluation; GPU benchmarks are pending.
-- Engineered resumable Colab training orchestration with state checkpoints, Drive-safe artifact layout and a compute-unit budget tracker (108 CPU tests passing, end-to-end tiny dry run in 5.2 s, validated on 600 eval tickets / 2400 train tickets); GPU stage results pending.
-- Implemented NF4 quantization/throughput benchmarking and mock-verified evaluation tooling integrated with Project A's 600-ticket harness; real-model quantized metrics pending.
+- Post-trained Qwen3-1.7B with LoRA/QLoRA (SFT → DPO → GRPO with a verifiable tool-calling reward) and evaluated on the shared 600-ticket support benchmark: base 59.3% success / 68.8% tool selection; sft 73.2% success / 74.5% tool selection; sft_dpo 81.0% success / 97.5% tool selection; sft_dpo_grpo 81.5% success / 97.5% tool selection; quantized 69.0% success / 93.8% tool selection.
+- Engineered resumable Colab orchestration with state checkpoints and a compute-unit budget tracker; completed all five GPU stages on Tesla T4 in 1.59 GPU-hours (2.383 CU) with 108 CPU tests passing, end-to-end tiny dry run in 5.2 s, validated on 600 eval tickets / 2400 train tickets.
+- Quantized the GRPO-merged model with bitsandbytes NF4 and benchmarked it on Tesla T4: 14.451 tokens/s, p50 1632.2 ms, p95 2110.7 ms, peak memory 1397.36 MB; 600-ticket eval 69.0% success vs 81.5% unquantized (delta -12.5%).
 
 ## Reports
 

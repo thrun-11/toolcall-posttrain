@@ -233,7 +233,30 @@ def build_reward_md(reports_dir: Path) -> str:
     ]
     for key in ("valid_call", "tool_name_exact", "args_exact", "facts_complete", "format_ok", "penalties", "total"):
         lines.append(f"| mean {key} | {num(telemetry.get(f'mean_{key}'), 3)} |")
-    lines.append("")
+    lines += [
+        "",
+        "Interpretation / limitation: GRPO reward callables score single-turn completions",
+        "(the assistant tool-call turn), so `facts_complete` and `final_answer` cannot be earned",
+        "during rollouts — hence mean facts_complete 0.000 while the full two-turn eval loop",
+        "reaches the success rate in `reports/final-comparison.md`. Tool-call rate, invalid-JSON",
+        "rate, empty-call rate and length are the live reward-hacking signals; component means",
+        "show the policy mostly maximizes tool-name/args/format rewards without spamming calls.",
+        "",
+    ]
+    dpo_rep = load_json(reports_dir / "sft_dpo.json")
+    grpo_rep = load_json(reports_dir / "sft_dpo_grpo.json")
+    if isinstance(dpo_rep, dict) and isinstance(grpo_rep, dict):
+        lines += [
+            "Held-out eval agreement (full two-turn loop, 600 tickets): SFT+DPO "
+            f"{pct(dpo_rep.get('success_rate'))} success / "
+            f"{pct(dpo_rep.get('hallucinated_call_rate'))} hallucinated-call rate → SFT+DPO+GRPO "
+            f"{pct(grpo_rep.get('success_rate'))} success / "
+            f"{pct(grpo_rep.get('hallucinated_call_rate'))} hallucinated-call rate; "
+            f"tool selection {pct(grpo_rep.get('tool_selection_accuracy'))}, "
+            f"arg exact {pct(grpo_rep.get('arg_exact_rate'))}. "
+            "No reward collapse or hallucinated-call surge was observed in training telemetry.",
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -272,6 +295,7 @@ def build_throughput_md(reports_dir: Path) -> str:
         "| Metric | Value |",
         "| --- | --- |",
         f"| eval n | {ev.get('n')} |",
+        f"| quantized errors | {ev.get('errors', 'n/a')} |",
         f"| quantized success | {pct(ev.get('success_rate'))} |",
         f"| quantized tool selection | {pct(ev.get('tool_selection_accuracy'))} |",
         f"| quantized arg exact | {pct(ev.get('arg_exact_rate'))} |",
@@ -368,9 +392,10 @@ def build_readme(reports_dir: Path) -> str:
     ]
     if colab:
         lines.append(
-            f"Colab run status: **{colab.get('status', 'unknown')}**"
-            f"{'; GPU: ' + str(colab.get('gpu')) if colab.get('gpu') else ''}"
-            f"{'; compute units used: ' + str(colab.get('used_cu')) if colab.get('used_cu') is not None else ''}."
+            f"Colab run status: **{colab.get('status', 'unknown')}** on {colab.get('gpu', 'n/a')} "
+            f"({colab.get('platform', 'Colab')}): {num(colab.get('used_hours'), 2)} GPU-hours = "
+            f"{num(colab.get('used_cu'), 3)} CU at {num(colab.get('cu_per_hour'), 1)} CU/hour "
+            f"(hard stop {num(colab.get('max_cu'), 0)} CU). Details: `reports/colab-status.md`."
         )
         lines.append("")
     if measured:
@@ -473,20 +498,37 @@ def build_readme(reports_dir: Path) -> str:
         "",
         "| ID | Model | Method | Eval | Report |",
         "| --- | --- | --- | --- | --- |",
-        "| B0 | Qwen/Qwen3-1.7B | none (base) | 600-ticket eval | reports/base.json (or PENDING) |",
-        "| B1 | B0 + LoRA | SFT | 600-ticket eval | reports/sft.json (or PENDING) |",
-        "| B2 | B1 | + DPO | 600-ticket eval | reports/sft_dpo.json (or PENDING) |",
-        "| B3 | B2 | + GRPO (verifiable reward) | 600-ticket eval | reports/sft_dpo_grpo.json (or PENDING) |",
-        "| B4 | B3 merged | NF4 4-bit + throughput | 600-ticket eval | reports/quantized.json (or PENDING) |",
+    ]
+    matrix = [
+        ("B0", "Qwen/Qwen3-1.7B", "none (base)", "base", "base.json"),
+        ("B1", "B0 + LoRA", "SFT", "sft", "sft.json"),
+        ("B2", "B1", "+ DPO", "sft_dpo", "sft_dpo.json"),
+        ("B3", "B2", "+ GRPO (verifiable reward)", "sft_dpo_grpo", "sft_dpo_grpo.json"),
+        ("B4", "B3 merged", "NF4 4-bit + throughput", "quantized", "quantized.json"),
+    ]
+    for row_id, model_desc, method_desc, stage_name, filename in matrix:
+        state = "measured" if isinstance(reports.get(stage_name), dict) else "PENDING"
+        lines.append(
+            f"| {row_id} | {model_desc} | {method_desc} | 600-ticket eval | "
+            f"reports/{filename} ({state}) |"
+        )
+    lines += [
         "| B5 | tiny random Qwen config | SFT→DPO→GRPO smoke | small subset | reports/tiny-dry-run.json (synthetic) |",
         "",
         "## Quantization and throughput",
         "",
     ]
     if isinstance(quant, dict):
+        q_eval = quant.get("eval", {})
+        delta = quant.get("accuracy_delta") or {}
+        bench = quant.get("benchmark", {})
         lines.append(
-            "Measured in `reports/quantization.json`; details and latency table in "
-            "`reports/throughput.md`."
+            f"NF4 4-bit quantized B4 scored **{pct(q_eval.get('success_rate'))}** success vs "
+            f"**{pct(delta.get('reference_success_rate'))}** unquantized B3 "
+            f"(delta {pct(delta.get('success_rate_delta'))}); single-request benchmark on "
+            f"{bench.get('device')}: {num(bench.get('tokens_per_s'), 3)} tokens/s, "
+            f"p50 {num(bench.get('p50_ms'), 1)} ms, p95 {num(bench.get('p95_ms'), 1)} ms, "
+            f"peak memory {num(bench.get('peak_memory_mb'), 2)} MB. See `reports/throughput.md`."
         )
     else:
         lines.append(
@@ -532,6 +574,9 @@ def build_readme(reports_dir: Path) -> str:
         "  only checks pipeline correctness.",
         "- Eval latency in stage reports is end-to-end tool-loop latency; batched Colab evals",
         "  report amortized per-ticket latency, not single-request latency.",
+        "- The GPU run used the T4 fallback (L4 unavailable in the picker), 16-bit LoRA, and",
+        "  reduced training steps (SFT 100, DPO 60, GRPO 40) with batched eval batch 16; a",
+        "  full-config L4 rerun is the documented next step (`colab/RUNBOOK.md`).",
         "- Qwen3-1.7B is the primary model; `Qwen/Qwen2.5-1.5B-Instruct` is the fallback if a",
         "  template/Tool-parser issue appears.",
         "- Reward shaping is rule-based over four tools; the reward and the Project A scorer",
@@ -572,17 +617,39 @@ def build_readme(reports_dir: Path) -> str:
         evidence_bits.append(
             f"validated on {evidence.get('eval_rows')} eval tickets / {evidence.get('train_rows')} train tickets"
         )
-    lines.append(
-        "- Engineered resumable Colab training orchestration with state checkpoints, Drive-safe "
-        "artifact layout and a compute-unit budget tracker ("
-        + (", ".join(evidence_bits) if evidence_bits else "local verification")
-        + "); GPU stage results pending."
-    )
-    lines.append(
-        "- Implemented NF4 quantization/throughput benchmarking and mock-verified evaluation "
-        "tooling integrated with Project A's 600-ticket harness; real-model quantized metrics "
-        "pending."
-    )
+    if colab and colab.get("status") == "completed":
+        lines.append(
+            "- Engineered resumable Colab orchestration with state checkpoints and a compute-unit "
+            f"budget tracker; completed all five GPU stages on {colab.get('gpu')} in "
+            f"{num(colab.get('used_hours'), 2)} GPU-hours ({num(colab.get('used_cu'), 3)} CU) with "
+            + (", ".join(evidence_bits) if evidence_bits else "local verification")
+            + "."
+        )
+    else:
+        lines.append(
+            "- Engineered resumable Colab training orchestration with state checkpoints, Drive-safe "
+            "artifact layout and a compute-unit budget tracker ("
+            + (", ".join(evidence_bits) if evidence_bits else "local verification")
+            + "); GPU stage results pending."
+        )
+    if isinstance(quant, dict):
+        q_eval = quant.get("eval", {})
+        delta = quant.get("accuracy_delta") or {}
+        bench = quant.get("benchmark", {})
+        lines.append(
+            "- Quantized the GRPO-merged model with bitsandbytes NF4 and benchmarked it on "
+            f"{bench.get('device')}: {num(bench.get('tokens_per_s'), 3)} tokens/s, "
+            f"p50 {num(bench.get('p50_ms'), 1)} ms, p95 {num(bench.get('p95_ms'), 1)} ms, "
+            f"peak memory {num(bench.get('peak_memory_mb'), 2)} MB; 600-ticket eval "
+            f"{pct(q_eval.get('success_rate'))} success vs {pct(delta.get('reference_success_rate'))} "
+            f"unquantized (delta {pct(delta.get('success_rate_delta'))})."
+        )
+    else:
+        lines.append(
+            "- Implemented NF4 quantization/throughput benchmarking and mock-verified evaluation "
+            "tooling integrated with Project A's 600-ticket harness; real-model quantized metrics "
+            "pending."
+        )
     lines += [
         "",
         "## Reports",
