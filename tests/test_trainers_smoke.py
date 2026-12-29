@@ -300,3 +300,21 @@ def test_run_grpo_tiny_multiturn_rollout(tmp_path, short_rows):
     snapshot = json.loads((out / "config_used.json").read_text(encoding="utf-8"))
     assert snapshot["stage"] == "grpo" and snapshot["config"]["multiturn"] is True
     assert (out / "adapter" / "adapter_config.json").exists()
+
+
+def test_tool_suffix_ids_qwen3_non_thinking():
+    from posttrain.tiny import build_tiny_tokenizer
+    from posttrain.trainers import _tool_suffix_ids
+    from tests.test_format import QWEN3_LIKE_CHAT_TEMPLATE
+
+    tok = build_tiny_tokenizer()
+    tok.chat_template = QWEN3_LIKE_CHAT_TEMPLATE
+    calls = [{"name": "lookup_order", "arguments": {"order_id": "ORD-1001"}}]
+    tool_messages = [
+        {"role": "tool", "name": "lookup_order", "content": '{"order_id":"ORD-1001"}'}
+    ]
+    suffix_ids = _tool_suffix_ids(tok, calls, tool_messages)
+    assert suffix_ids
+    decoded = tok.decode(suffix_ids, skip_special_tokens=False)
+    assert "<tool_response>" in decoded
+    assert decoded.endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")

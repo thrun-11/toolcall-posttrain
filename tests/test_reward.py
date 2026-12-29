@@ -361,3 +361,17 @@ def test_make_grpo_reward_multiturn_telemetry_facts_complete(monkeypatch):
     assert rows[0]["multi_turn"] is True
     metrics = reward_hacking_metrics(rows)
     assert metrics["mean_facts_complete"] > 0.0
+
+
+def test_build_dpo_pairs_qwen3_non_thinking_no_prompt_duplication(train_rows):
+    from tests.test_format import QWEN3_LIKE_CHAT_TEMPLATE
+
+    tok = build_tiny_tokenizer()
+    tok.chat_template = QWEN3_LIKE_CHAT_TEMPLATE
+    ticket = train_rows[0]
+    pairs = build_dpo_pairs([ticket], tok, seed=0)
+    assert len(pairs) == 5
+    for pair in pairs:
+        assert pair["prompt"].endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+        assert "<|im_start|>system" not in pair["chosen"]
+        assert "<|im_start|>system" not in pair["rejected"]

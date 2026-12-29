@@ -456,6 +456,8 @@ def _tool_suffix_ids(
     tokenizer: Any, calls: list[dict[str, Any]], tool_messages: list[dict[str, Any]]
 ) -> list[int]:
     """Token diff for appending simulated tool results after a tool-call turn."""
+    from posttrain.format import render_messages
+
     openai_calls = [
         {
             "type": "function",
@@ -466,6 +468,28 @@ def _tool_suffix_ids(
     direct_calls = [
         {"name": c.get("name"), "arguments": c.get("arguments", {})} for c in calls
     ]
+    for style in (direct_calls, openai_calls):
+        prefix_msgs = [
+            {"role": "user", "content": "dummy"},
+            {"role": "assistant", "content": "", "tool_calls": style},
+        ]
+        try:
+            prefix_text = render_messages(
+                prefix_msgs, tokenizer, tools=None, add_generation_prompt=False
+            ).rstrip()
+            full_text = render_messages(
+                prefix_msgs + tool_messages,
+                tokenizer,
+                tools=None,
+                add_generation_prompt=True,
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        if prefix_text and full_text.startswith(prefix_text):
+            suffix_text = full_text[len(prefix_text):]
+            suffix_ids = _tokenize_no_special(tokenizer, suffix_text)
+            if suffix_ids:
+                return suffix_ids
     eos_ids = set()
     for attr in ("eos_token_id",):
         val = getattr(tokenizer, attr, None)

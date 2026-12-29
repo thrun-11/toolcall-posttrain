@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -19,6 +20,24 @@ SYSTEM_PROMPT = (
     "You are a helpful customer support assistant. Use the provided tools to "
     "resolve the customer's request, then answer using the tool results."
 )
+
+EMPTY_THINK_STUB = "<think>\n\n</think>\n\n"
+_ASSISTANT_WITHOUT_THINK_RE = re.compile(r"<\|im_start\|>assistant\n(?!<think>)")
+
+
+def _normalize_qwen3_non_thinking(rendered: str, tokenizer: Any) -> str:
+    """Insert Qwen3's empty think stub after every assistant header when missing.
+
+    With enable_thinking=False, Qwen3's chat template emits `<think>\\n\\n</think>\\n\\n`
+    on generation prompts and the final assistant turn, but omits it on intermediate
+    tool-call turns. Normalizing keeps SFT, DPO, GRPO and eval prompts in lockstep.
+    """
+    template = getattr(tokenizer, "chat_template", "")
+    if isinstance(template, str) and "enable_thinking" in template:
+        return _ASSISTANT_WITHOUT_THINK_RE.sub(
+            f"<|im_start|>assistant\n{EMPTY_THINK_STUB}", rendered
+        )
+    return rendered
 
 
 def _system_message() -> dict[str, Any]:
@@ -110,17 +129,23 @@ def render_messages(
         # Qwen3 templates support this flag; keep prompts in non-thinking mode.
         kwargs["enable_thinking"] = False
     try:
-        return tokenizer.apply_chat_template(
+        rendered = tokenizer.apply_chat_template(
             _hf_messages(messages, wrap_function=False), **kwargs
         )
+        return _normalize_qwen3_non_thinking(rendered, tokenizer)
     except Exception:
         if not any(m.get("tool_calls") for m in messages):
             raise
         # Some templates expect OpenAI-style {"function": {"name", "arguments"}}.
-        kwargs.pop("enable_thinking", None)
-        return tokenizer.apply_chat_template(
-            _hf_messages(messages, wrap_function=True), **kwargs
-        )
+        wrapped = _hf_messages(messages, wrap_function=True)
+        try:
+            rendered = tokenizer.apply_chat_template(wrapped, **kwargs)
+        except Exception:
+            if "enable_thinking" not in kwargs:
+                raise
+            kwargs.pop("enable_thinking", None)
+            rendered = tokenizer.apply_chat_template(wrapped, **kwargs)
+        return _normalize_qwen3_non_thinking(rendered, tokenizer)
 
 
 def build_prompt(ticket: dict[str, Any], tokenizer: Any) -> str:

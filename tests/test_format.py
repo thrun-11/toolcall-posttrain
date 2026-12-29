@@ -152,3 +152,93 @@ def test_assert_disjoint_detects_message_hash_overlap(eval_rows):
     leaked = [dict(eval_rows[0], id="t-train-leak")]
     with pytest.raises(AssertionError, match="message hashes"):
         assert_disjoint(leaked, eval_rows[:1])
+
+
+QWEN3_LIKE_CHAT_TEMPLATE = """{%- for message in messages %}
+{%- if loop.first and message['role'] == 'system' %}
+{{- '<|im_start|>system\\n' + (message['content'] or '') }}
+{%- if tools %}
+{{- '\\n\\n<tools>\\n' }}
+{%- for tool in tools %}
+{{- (tool | tojson) + '\\n' }}
+{%- endfor %}
+{{- '</tools>' }}
+{%- endif %}
+{{- '<|im_end|>\\n' }}
+{%- elif message['role'] == 'user' %}
+{{- '<|im_start|>user\\n' + (message['content'] or '') + '<|im_end|>\\n' }}
+{%- elif message['role'] == 'assistant' %}
+{{- '<|im_start|>assistant\\n' }}
+{%- if message['tool_calls'] and not loop.last %}
+{%- for tool_call in message['tool_calls'] %}
+{%- if tool_call['function'] is defined %}
+{{- '<tool_call>\\n' + (tool_call['function'] | tojson) + '\\n</tool_call>' }}
+{%- else %}
+{{- '<tool_call>\\n' + (tool_call | tojson) + '\\n</tool_call>' }}
+{%- endif %}
+{%- endfor %}
+{%- else %}
+{%- if enable_thinking is defined and enable_thinking is false %}
+{{- '<think>\\n\\n</think>\\n\\n' }}
+{%- endif %}
+{%- if message['content'] %}
+{{- message['content'] }}
+{%- endif %}
+{%- if message['tool_calls'] %}
+{%- for tool_call in message['tool_calls'] %}
+{%- if tool_call['function'] is defined %}
+{{- '<tool_call>\\n' + (tool_call['function'] | tojson) + '\\n</tool_call>' }}
+{%- else %}
+{{- '<tool_call>\\n' + (tool_call | tojson) + '\\n</tool_call>' }}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+{%- endif %}
+{{- '<|im_end|>\\n' }}
+{%- elif message['role'] == 'tool' %}
+{{- '<|im_start|>user\\n<tool_response>\\n' + (message['content'] or '') + '\\n</tool_response><|im_end|>\\n' }}
+{%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+{{- '<|im_start|>assistant\\n' }}
+{%- if enable_thinking is defined and enable_thinking is false %}
+{{- '<think>\\n\\n</think>\\n\\n' }}
+{%- endif %}
+{%- endif %}
+"""
+
+
+@pytest.fixture(scope="module")
+def qwen3_like_tokenizer():
+    tok = build_tiny_tokenizer()
+    tok.chat_template = QWEN3_LIKE_CHAT_TEMPLATE
+    return tok
+
+
+def test_qwen3_non_thinking_stub_aligned_across_turns(train_rows, qwen3_like_tokenizer):
+    ticket = sample_for(train_rows, "lookup_order")
+    prompt = build_prompt(ticket, qwen3_like_tokenizer)
+    stub_header = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    assert prompt.endswith(stub_header)
+
+    trace = build_sft_trace(ticket, qwen3_like_tokenizer)
+    rendered = render_messages(trace["messages"], qwen3_like_tokenizer)
+    assert rendered.startswith(prompt)
+    assert stub_header + "<tool_call>" in rendered
+    assert stub_header + "Here is what I found" in rendered
+    assert "<think>\n\n</think>\n\n<think>" not in rendered
+
+    turn2_prompt = render_messages(
+        trace["messages"][:4], qwen3_like_tokenizer, add_generation_prompt=True
+    )
+    assert turn2_prompt.startswith(prompt)
+    assert turn2_prompt.endswith(stub_header)
+
+
+def test_tiny_tokenizer_without_enable_thinking_unchanged(train_rows, tokenizer):
+    ticket = sample_for(train_rows, "lookup_order")
+    prompt = build_prompt(ticket, tokenizer)
+    trace = build_sft_trace(ticket, tokenizer)
+    rendered = render_messages(trace["messages"], tokenizer)
+    assert "<think>" not in prompt
+    assert "<think>" not in rendered
