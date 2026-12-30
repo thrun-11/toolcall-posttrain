@@ -1,26 +1,25 @@
 {
   "commands": [
-    "bash colab/setup.sh",
-    "python scripts/colab_stage.py --stage base --output-root /content/projectb_artifacts --eval-batch-size 8 --max-new-tokens 160",
-    "python scripts/colab_stage.py --stage sft --max-steps 100 --eval-batch-size 16 --max-new-tokens 128 --output-root /content/projectb_artifacts",
-    "python scripts/colab_stage.py --stage dpo --max-steps 60 --eval-batch-size 16 --max-new-tokens 128 --output-root /content/projectb_artifacts",
-    "python scripts/colab_stage.py --stage grpo --max-steps 40 --eval-batch-size 16 --max-new-tokens 128 --output-root /content/projectb_artifacts",
-    "python scripts/colab_stage.py --stage quantize --eval-batch-size 16 --max-new-tokens 128 --bench-limit 50 --output-root /content/projectb_artifacts"
+    "python3 scripts/colab_stage.py --check-data",
+    "python3 -u scripts/colab_stage.py --stage base --eval-batch-size 16 --max-new-tokens 160 --output-root /tmp/projectb_artifacts",
+    "python3 -u scripts/colab_stage.py --stage sft --eval-batch-size 16 --max-new-tokens 160 --output-root /tmp/projectb_artifacts",
+    "python3 -u scripts/colab_stage.py --stage dpo --train-batch-size 1 --grad-accum 8 --eval-batch-size 16 --max-new-tokens 160 --output-root /tmp/projectb_artifacts",
+    "python3 -u scripts/colab_stage.py --stage grpo --eval-batch-size 16 --max-new-tokens 160 --output-root /tmp/projectb_artifacts",
+    "python3 -u scripts/colab_stage.py --stage quantize --quant-methods nf4,int8 --eval-batch-size 16 --bench-limit 50 --bench-batch-size 8 --max-new-tokens 160 --output-root /tmp/projectb_artifacts"
   ],
-  "cu_per_hour": 1.5,
+  "commit": "aa45480",
+  "cu_per_hour": 0.0,
   "deviations": [
-    "L4 unavailable in runtime picker; T4 fallback used (task allows fallback).",
-    "Training used 16-bit LoRA (default colab_stage mode) instead of 4-bit QLoRA for clean adapter merge on T4; NF4 quantization was evaluated in B4.",
-    "Step budgets reduced for session time: SFT max_steps=100 (config 2 epochs ~300 steps), DPO max_steps=60 (config 200), GRPO max_steps=40 (config 150).",
-    "Eval generation was batched with HF generate (base batch 8 / max_new_tokens 160; later stages batch 16 / max_new_tokens 128); stage p50/p95 are amortized per-ticket batch latencies.",
-    "Qwen3-1.7B base eval ran with emulated bf16 before native-bf16 detection fix; later stages ran fp16.",
-    "Quantize stage hit a bnb-config JSON serialization bug after eval+benchmark completed; repo fixed and quantization.json reconstructed from the completed quantized report + benchmark report without recomputation.",
-    "No Google Drive mount: checkpoints stayed in ephemeral /content/projectb_artifacts; reports/predictions/state bundle was downloaded before runtime deletion (weights not persisted)."
+    "Ran on Kaggle free T4 x2 (pinned CUDA_VISIBLE_DEVICES=0) after Colab Google AI Pro CU balance dropped to 0 (colabtools #6510-#6585).",
+    "Used fp16 auto-fallback because Tesla T4 lacks native bf16; trained 16-bit LoRA (lora_r=32, lora_alpha=64).",
+    "DPO used --train-batch-size 1 --grad-accum 8 (same effective batch size 8) for 16 GB VRAM headroom.",
+    "B2 DPO over-trained on synthetic corruption pairs (loss 2.5e-6 by step 240), dropping from SFT 94.3% to 61.7% (71 errors).",
+    "B3 multi-turn GRPO recovered +12.0 pts over DPO (61.7% -> 73.7%) with mean_facts_complete=0.723 across 2400 rollouts.",
+    "Model weights stayed ephemeral on Kaggle; all reports, predictions, states, configs and reward telemetry were bundled and imported."
   ],
   "gpu": "Tesla T4",
   "gpu_memory_gb": 14.6,
-  "l4_available": false,
-  "l4_note": "L4/A100/H100/G4 radios were disabled in the runtime picker (Google AI plans upsell); T4 fallback used per task instructions.",
+  "kernel": "arvido/toolcall-posttrain-rerun",
   "max_cu": 80.0,
   "pins": {
     "accelerate": "1.16.0",
@@ -30,45 +29,54 @@
     "transformers": "5.27.1",
     "trl": "1.20.0"
   },
-  "platform": "Google Colab",
+  "platform": "Kaggle Notebooks (free T4 x2, pinned CUDA_VISIBLE_DEVICES=0)",
   "stages": {
     "base": {
-      "eval_batch_size": 8,
+      "eval_batch_size": 16,
       "max_new_tokens": 160,
+      "minutes": 5.42,
       "n": 600,
       "status": "completed"
     },
     "dpo": {
       "eval_batch_size": 16,
-      "max_new_tokens": 128,
+      "max_new_tokens": 160,
+      "minutes": 54.17,
       "n": 600,
       "status": "completed",
-      "train_steps": 60
+      "train_steps": 250
     },
     "grpo": {
       "eval_batch_size": 16,
-      "max_new_tokens": 128,
+      "max_new_tokens": 160,
+      "minutes": 86.76,
+      "multiturn": true,
       "n": 600,
       "status": "completed",
-      "train_steps": 40
+      "train_steps": 150
     },
     "quantize": {
       "bench_n": 50,
-      "max_new_tokens": 128,
-      "method": "bitsandbytes_nf4",
+      "max_new_tokens": 160,
+      "methods": [
+        "nf4",
+        "int8"
+      ],
+      "minutes": 42.86,
       "n": 600,
       "status": "completed"
     },
     "sft": {
       "eval_batch_size": 16,
-      "max_new_tokens": 128,
+      "max_new_tokens": 160,
+      "minutes": 54.22,
       "n": 600,
       "status": "completed",
-      "train_steps": 100
+      "train_steps": 300
     }
   },
   "status": "completed",
-  "torch": "2.14.1+cu130",
-  "used_cu": 2.383,
-  "used_hours": 1.58843
+  "torch": "2.11.0+cu130",
+  "used_cu": 0.0,
+  "used_hours": 4.074
 }

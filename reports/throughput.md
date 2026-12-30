@@ -2,7 +2,7 @@
 
 Generated from `reports/quantization.json` (NF4 bitsandbytes evaluation + benchmark).
 
-- Method: `bitsandbytes_nf4` on `sft_dpo_grpo/final_model (Colab)`
+- Method: `bitsandbytes_nf4` on `artifacts/sft_dpo_grpo/final_model`
 - bnb config: 4-bit=True, quant_type=nf4, double_quant=True
 - Device: Tesla T4
 
@@ -11,24 +11,32 @@ Generated from `reports/quantization.json` (NF4 bitsandbytes evaluation + benchm
 | Metric | Value |
 | --- | --- |
 | eval n | 600 |
-| quantized errors | 9 |
-| quantized success | 69.0% |
-| quantized tool selection | 93.8% |
-| quantized arg exact | 76.7% |
+| quantized errors | 118 |
+| quantized success | 65.7% |
+| quantized tool selection | 89.0% |
+| quantized arg exact | 80.0% |
 | reference stage | sft_dpo_grpo |
-| reference success | 81.5% |
-| success delta (quantized - reference) | -12.5% |
+| reference success | 73.7% |
+| success delta (quantized - reference) | -8.0% |
 
 ## Throughput benchmark (single-request greedy generation)
 
 | Metric | Value |
 | --- | --- |
 | tickets benchmarked | 50 |
-| tokens/s | 14.451 |
-| p50 latency (ms) | 1632.185 |
-| p95 latency (ms) | 2110.745 |
-| peak GPU memory (MB) | 1397.36 |
-| max new tokens | 128 |
+| tokens/s | 13.238 |
+| p50 latency (ms) | 6303.127 |
+| p95 latency (ms) | 6949.928 |
+| peak GPU memory (MB) | 1416.86 |
+| max new tokens | 160 |
+
+## Unquantized vs INT8 vs NF4 comparison
+
+| Variant | Success | Delta vs B3 | Errors | Single tok/s (p50 ms) | Batched tok/s (p50 ms) | Peak VRAM bs=1 / bs=8 (MB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Unquantized (fp16) | 73.7% | — | 56 | 16.47 (1605.4) | 52.92 (1059.3) | 3412.7 / 3951.5 |
+| INT8 (LLM.int8) | 72.5% | -1.2 pts | 62 | 5.48 (4669.7) | 22.87 (3288.7) | 2125.2 / 2696.6 |
+| NF4 (4-bit) | 65.7% | -8.0 pts | 118 | 13.24 (6303.1) | 77.61 (874.8) | 1416.9 / 1955.8 |
 
 ## Notes / limitations
 

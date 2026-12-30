@@ -249,6 +249,12 @@ def _apply_common_overrides(
             cfg["max_tickets"] = max(1, int(args.train_limit) // 5)
     if getattr(args, "max_length", None) is not None:
         cfg["max_length"] = int(args.max_length)
+    if getattr(args, "train_batch_size", None) is not None:
+        cfg["per_device_train_batch_size"] = int(args.train_batch_size)
+    if getattr(args, "grad_accum", None) is not None:
+        cfg["gradient_accumulation_steps"] = int(args.grad_accum)
+    if getattr(args, "no_grad_ckpt", False):
+        cfg["gradient_checkpointing"] = False
     if args.bf16 is not None:
         cfg["bf16"] = bool(args.bf16)
     else:
@@ -282,7 +288,8 @@ def resolve_training_config(
         return _apply_common_overrides(
             cfg, args, str(prev), output_root / "sft_dpo", quantize_4bit=qlora
         )
-    prev = output_root / "sft_dpo" / "final_model"
+    grpo_init = getattr(args, "grpo_init_model", None)
+    prev = Path(grpo_init) if grpo_init else output_root / "sft_dpo" / "final_model"
     return _apply_common_overrides(
         cfg, args, str(prev), output_root / "sft_dpo_grpo", quantize_4bit=qlora
     )
@@ -797,6 +804,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stage", choices=["all", *STAGES], default="all")
     parser.add_argument("--model-id", default="Qwen/Qwen3-1.7B")
     parser.add_argument("--force-model-id", default=None, help="override primary model id")
+    parser.add_argument(
+        "--grpo-init-model",
+        default=None,
+        help="override model_id for GRPO stage (e.g. start directly from SFT)",
+    )
     parser.add_argument("--output-root", default="artifacts/colab")
     parser.add_argument("--drive-dir", default=None)
     parser.add_argument("--budget-file", default=None)
@@ -812,6 +824,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-cu", type=float, default=DEFAULT_MAX_CU)
     parser.add_argument("--bf16", action="store_true", default=None)
     parser.add_argument("--max-length", type=int, default=None)
+    parser.add_argument("--train-batch-size", type=int, default=None)
+    parser.add_argument("--grad-accum", type=int, default=None)
+    parser.add_argument("--no-grad-ckpt", action="store_true")
     parser.add_argument(
         "--qlora",
         action="store_true",

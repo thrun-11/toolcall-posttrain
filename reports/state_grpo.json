@@ -1,58 +1,148 @@
 {
-  "dataset_size": 800,
-  "final_model": "sft_dpo_grpo/final_model",
+  "adapter": "artifacts/sft_dpo_grpo/adapter",
+  "config_path": "artifacts/sft_dpo_grpo/config_used.json",
+  "dataset_size": 2000,
+  "final_model": "artifacts/sft_dpo_grpo/final_model",
   "loss_history": [
     {
-      "loss": -0.010343963652849198,
+      "loss": -0.010630122572183608,
       "step": 5
     },
     {
-      "loss": -0.011774572730064391,
+      "loss": -0.004078716039657593,
       "step": 10
     },
     {
-      "loss": 1.1178659065080864e-08,
+      "loss": 4.049748229980469,
       "step": 15
     },
     {
-      "loss": 3.4398306070215767e-07,
+      "loss": 5.652167892456054,
       "step": 20
     },
     {
-      "loss": 0.02460671067237854,
+      "loss": 0.44111294746398927,
       "step": 25
     },
     {
-      "loss": 0.005721442773938179,
+      "loss": 1.73404541015625,
       "step": 30
     },
     {
-      "loss": 4.2740094841065e-08,
+      "loss": 4.910445785522461,
       "step": 35
     },
     {
-      "loss": 0.002906392700970173,
+      "loss": 0.11854718923568726,
       "step": 40
+    },
+    {
+      "loss": 0.2756524562835693,
+      "step": 45
+    },
+    {
+      "loss": 12.39693374633789,
+      "step": 50
+    },
+    {
+      "loss": 3.9972225189208985,
+      "step": 55
+    },
+    {
+      "loss": 0.3056888818740845,
+      "step": 60
+    },
+    {
+      "loss": 0.24740755558013916,
+      "step": 65
+    },
+    {
+      "loss": 0.13622015714645386,
+      "step": 70
+    },
+    {
+      "loss": 2.4214494705200194,
+      "step": 75
+    },
+    {
+      "loss": 1.6661149978637695,
+      "step": 80
+    },
+    {
+      "loss": 0.36391918659210204,
+      "step": 85
+    },
+    {
+      "loss": 0.02591501772403717,
+      "step": 90
+    },
+    {
+      "loss": 0.00947706177830696,
+      "step": 95
+    },
+    {
+      "loss": 0.2344818353652954,
+      "step": 100
+    },
+    {
+      "loss": 0.24016296863555908,
+      "step": 105
+    },
+    {
+      "loss": 0.20843832492828368,
+      "step": 110
+    },
+    {
+      "loss": 0.06818070411682128,
+      "step": 115
+    },
+    {
+      "loss": 0.04380406737327576,
+      "step": 120
+    },
+    {
+      "loss": 0.038949602842330934,
+      "step": 125
+    },
+    {
+      "loss": 0.11989393234252929,
+      "step": 130
+    },
+    {
+      "loss": 0.02231810837984085,
+      "step": 135
+    },
+    {
+      "loss": 0.08185371160507202,
+      "step": 140
+    },
+    {
+      "loss": 0.012975677847862244,
+      "step": 145
+    },
+    {
+      "loss": 0.03349074721336365,
+      "step": 150
     }
   ],
   "resumed_from": null,
   "reward_telemetry": {
-    "empty_call_rate": 0.009375,
-    "invalid_json_rate": 0.0015625,
-    "mean_args_exact": 0.990625,
-    "mean_facts_complete": 0.0,
-    "mean_format_ok": 0.990625,
-    "mean_penalties": -0.29796875,
-    "mean_response_tokens": 7.90625,
-    "mean_tool_name_exact": 0.990625,
-    "mean_total": 2.37671875,
-    "mean_valid_call": 0.990625,
-    "n": 640,
-    "tool_call_rate": 0.990625
+    "empty_call_rate": 0.03166666666666667,
+    "invalid_json_rate": 0.02375,
+    "mean_args_exact": 0.95875,
+    "mean_facts_complete": 0.7229166666666667,
+    "mean_format_ok": 0.96375,
+    "mean_penalties": -0.018125,
+    "mean_response_tokens": 23.82208333333333,
+    "mean_tool_name_exact": 0.9683333333333334,
+    "mean_total": 2.9473333333333334,
+    "mean_valid_call": 0.9683333333333334,
+    "n": 2400,
+    "tool_call_rate": 0.9683333333333334
   },
-  "reward_telemetry_path": "reports/grpo_reward_telemetry.jsonl",
+  "reward_telemetry_path": "artifacts/sft_dpo_grpo/reward_telemetry.jsonl",
   "stage": "grpo",
   "status": "completed",
-  "step": 40,
-  "train_loss": 0.0013895509582734888
+  "step": 150,
+  "train_loss": 1.3280636449158192
 }

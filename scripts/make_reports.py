@@ -233,16 +233,28 @@ def build_reward_md(reports_dir: Path) -> str:
     ]
     for key in ("valid_call", "tool_name_exact", "args_exact", "facts_complete", "format_ok", "penalties", "total"):
         lines.append(f"| mean {key} | {num(telemetry.get(f'mean_{key}'), 3)} |")
-    lines += [
-        "",
-        "Interpretation / limitation: GRPO reward callables score single-turn completions",
-        "(the assistant tool-call turn), so `facts_complete` and `final_answer` cannot be earned",
-        "during rollouts — hence mean facts_complete 0.000 while the full two-turn eval loop",
-        "reaches the success rate in `reports/final-comparison.md`. Tool-call rate, invalid-JSON",
-        "rate, empty-call rate and length are the live reward-hacking signals; component means",
-        "show the policy mostly maximizes tool-name/args/format rewards without spamming calls.",
-        "",
-    ]
+    if float(telemetry.get("mean_facts_complete") or 0.0) > 0.0:
+        lines += [
+            "",
+            "Interpretation: multi-turn GRPO (`make_multiturn_rollout`) samples the tool-call turn, "
+            "executes the simulated tool, masks tool-result tokens via `env_mask`, and samples the "
+            f"final answer so `facts_complete` is scored directly during rollouts (mean "
+            f"{num(telemetry.get('mean_facts_complete'), 3)} across {telemetry.get('n')} scored "
+            "completions). Tool-call rate, invalid-JSON rate, empty-call rate and response length "
+            "are the live reward-hacking signals.",
+            "",
+        ]
+    else:
+        lines += [
+            "",
+            "Interpretation / limitation: GRPO reward callables score single-turn completions",
+            "(the assistant tool-call turn), so `facts_complete` and `final_answer` cannot be earned",
+            "during rollouts — hence mean facts_complete 0.000 while the full two-turn eval loop",
+            "reaches the success rate in `reports/final-comparison.md`. Tool-call rate, invalid-JSON",
+            "rate, empty-call rate and length are the live reward-hacking signals; component means",
+            "show the policy mostly maximizes tool-name/args/format rewards without spamming calls.",
+            "",
+        ]
     dpo_rep = load_json(reports_dir / "sft_dpo.json")
     grpo_rep = load_json(reports_dir / "sft_dpo_grpo.json")
     if isinstance(dpo_rep, dict) and isinstance(grpo_rep, dict):
@@ -319,6 +331,42 @@ def build_throughput_md(reports_dir: Path) -> str:
         f"| peak GPU memory (MB) | {num(bench.get('peak_memory_mb'), 2)} |",
         f"| max new tokens | {bench.get('max_new_tokens')} |",
         "",
+    ]
+    variants = quant.get("variants") or {}
+    benchmarks = quant.get("benchmarks") or {}
+    if variants or benchmarks:
+        lines += [
+            "## Unquantized vs INT8 vs NF4 comparison",
+            "",
+            "| Variant | Success | Delta vs B3 | Errors | Single tok/s (p50 ms) | Batched tok/s (p50 ms) | Peak VRAM bs=1 / bs=8 (MB) |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        ref_sr = delta.get("reference_success_rate")
+        for key, label in (("unquantized", "Unquantized (fp16)"), ("int8", "INT8 (LLM.int8)"), ("nf4", "NF4 (4-bit)")):
+            b = benchmarks.get(key) or (variants.get(key, {}).get("benchmark") if key in variants else None)
+            if not isinstance(b, dict) or b.get("error"):
+                continue
+            ev_v = variants.get(key, {}).get("eval") if key in variants else None
+            if key == "unquantized":
+                ref_rep = load_json(reports_dir / f"{delta.get('reference_stage', 'sft_dpo_grpo')}.json") or {}
+                sr_str = pct(ref_sr)
+                delta_str = "—"
+                err_str = str(ref_rep.get("errors", "n/a"))
+            elif isinstance(ev_v, dict):
+                sr_str = pct(ev_v.get("success_rate"))
+                d_val = (float(ev_v["success_rate"]) - float(ref_sr)) if ref_sr is not None and ev_v.get("success_rate") is not None else None
+                delta_str = f"{d_val * 100.0:+.1f} pts" if d_val is not None else "n/a"
+                err_str = str(ev_v.get("errors", "n/a"))
+            else:
+                sr_str, delta_str, err_str = "n/a", "n/a", "n/a"
+            sr_b = b.get("single_request") or {}
+            bt_b = b.get("batched") or {}
+            single_str = f"{num(sr_b.get('tokens_per_s', b.get('tokens_per_s')), 2)} ({num(sr_b.get('p50_ms', b.get('p50_ms')), 1)})"
+            batch_str = f"{num(bt_b.get('tokens_per_s'), 2)} ({num(bt_b.get('p50_ms'), 1)})" if bt_b else "n/a"
+            mem_str = f"{num(sr_b.get('peak_memory_mb', b.get('peak_memory_mb')), 1)} / {num(bt_b.get('peak_memory_mb'), 1)}" if bt_b else num(b.get("peak_memory_mb"), 1)
+            lines.append(f"| {label} | {sr_str} | {delta_str} | {err_str} | {single_str} | {batch_str} | {mem_str} |")
+        lines.append("")
+    lines += [
         "## Notes / limitations",
         "",
         "- bitsandbytes NF4 is a CUDA-only path locally; unit tests validate the config kwargs",
@@ -391,12 +439,20 @@ def build_readme(reports_dir: Path) -> str:
         "",
     ]
     if colab:
-        lines.append(
-            f"Colab run status: **{colab.get('status', 'unknown')}** on {colab.get('gpu', 'n/a')} "
-            f"({colab.get('platform', 'Colab')}): {num(colab.get('used_hours'), 2)} GPU-hours = "
-            f"{num(colab.get('used_cu'), 3)} CU at {num(colab.get('cu_per_hour'), 1)} CU/hour "
-            f"(hard stop {num(colab.get('max_cu'), 0)} CU). Details: `reports/colab-status.md`."
-        )
+        if float(colab.get("used_cu") or 0.0) == 0.0 and "kaggle" in str(colab.get("platform", "")).lower():
+            lines.append(
+                f"GPU run status: **{colab.get('status', 'unknown')}** on {colab.get('gpu', 'n/a')} "
+                f"({colab.get('platform', 'Kaggle')}): {num(colab.get('used_hours'), 2)} GPU-hours "
+                f"on free weekly quota ({num(colab.get('used_cu'), 3)} CU billed). "
+                "Details: `reports/colab-status.md`."
+            )
+        else:
+            lines.append(
+                f"Colab run status: **{colab.get('status', 'unknown')}** on {colab.get('gpu', 'n/a')} "
+                f"({colab.get('platform', 'Colab')}): {num(colab.get('used_hours'), 2)} GPU-hours = "
+                f"{num(colab.get('used_cu'), 3)} CU at {num(colab.get('cu_per_hour'), 1)} CU/hour "
+                f"(hard stop {num(colab.get('max_cu'), 0)} CU). Details: `reports/colab-status.md`."
+            )
         lines.append("")
     if measured:
         lines.append(
@@ -574,9 +630,9 @@ def build_readme(reports_dir: Path) -> str:
         "  only checks pipeline correctness.",
         "- Eval latency in stage reports is end-to-end tool-loop latency; batched Colab evals",
         "  report amortized per-ticket latency, not single-request latency.",
-        "- The GPU run used the T4 fallback (L4 unavailable in the picker), 16-bit LoRA, and",
-        "  reduced training steps (SFT 100, DPO 60, GRPO 40) with batched eval batch 16; a",
-        "  full-config L4 rerun is the documented next step (`colab/RUNBOOK.md`).",
+        "- The GPU rerun used Kaggle's free T4 GPU (pinned single GPU via `CUDA_VISIBLE_DEVICES=0`,",
+        "  `fp16` auto-fallback because T4 lacks native `bf16`), 16-bit LoRA, full config step budgets",
+        "  (`SFT 300`, `DPO 250`, `GRPO 150`, `multiturn: true`), and NF4 + INT8 quantization.",
         "- Qwen3-1.7B is the primary model; `Qwen/Qwen2.5-1.5B-Instruct` is the fallback if a",
         "  template/Tool-parser issue appears.",
         "- Reward shaping is rule-based over four tools; the reward and the Project A scorer",
@@ -619,9 +675,10 @@ def build_readme(reports_dir: Path) -> str:
         )
     if colab and colab.get("status") == "completed":
         lines.append(
-            "- Engineered resumable Colab orchestration with state checkpoints and a compute-unit "
-            f"budget tracker; completed all five GPU stages on {colab.get('gpu')} in "
-            f"{num(colab.get('used_hours'), 2)} GPU-hours ({num(colab.get('used_cu'), 3)} CU) with "
+            "- Engineered resumable GPU orchestration with state checkpoints, adapter snapshots and "
+            f"budget tracking; completed all five GPU stages on {colab.get('gpu')} "
+            f"({colab.get('platform', 'Colab')}) in {num(colab.get('used_hours'), 2)} GPU-hours "
+            f"({num(colab.get('used_cu'), 3)} CU) with "
             + (", ".join(evidence_bits) if evidence_bits else "local verification")
             + "."
         )

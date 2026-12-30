@@ -1,20 +1,178 @@
 {
   "accuracy_delta": {
-    "quantized_success_rate": 0.69,
+    "int8_success_rate": 0.725,
+    "int8_success_rate_delta": -0.011667,
+    "quantized_success_rate": 0.6566666666666666,
     "reference_stage": "sft_dpo_grpo",
-    "reference_success_rate": 0.815,
-    "success_rate_delta": -0.125
+    "reference_success_rate": 0.7366666666666667,
+    "success_rate_delta": -0.08
   },
-  "base_model": "sft_dpo_grpo/final_model (Colab)",
+  "base_model": "artifacts/sft_dpo_grpo/final_model",
   "benchmark": {
+    "batched": {
+      "amortized_p50_ms": 874.808,
+      "amortized_p95_ms": 1132.36,
+      "batch_size": 8,
+      "device": "Tesla T4",
+      "generated_tokens": 3991,
+      "max_new_tokens": 160,
+      "mean_ms": 1026.96,
+      "n": 50,
+      "p50_ms": 874.808,
+      "p95_ms": 1132.36,
+      "peak_memory_mb": 1955.75,
+      "prompt_tokens": 25375,
+      "requests_per_s": 0.9723,
+      "tokens_per_s": 77.607,
+      "wall_s": 51.4258
+    },
     "device": "Tesla T4",
-    "max_new_tokens": 128,
+    "max_new_tokens": 160,
     "n": 50,
-    "p50_ms": 1632.185,
-    "p95_ms": 2110.745,
+    "p50_ms": 6303.127,
+    "p95_ms": 6949.928,
     "path": "reports/benchmark_quantized.json",
-    "peak_memory_mb": 1397.36,
-    "tokens_per_s": 14.451
+    "peak_memory_mb": 1416.86,
+    "single_request": {
+      "batch_size": 1,
+      "device": "Tesla T4",
+      "generated_tokens": 4017,
+      "max_new_tokens": 160,
+      "mean_ms": 6066.826,
+      "n": 50,
+      "p50_ms": 6303.127,
+      "p95_ms": 6949.928,
+      "peak_memory_mb": 1416.86,
+      "prompt_tokens": 25375,
+      "tokens_per_s": 13.238,
+      "wall_s": 303.4403
+    },
+    "tokens_per_s": 13.238
+  },
+  "benchmarks": {
+    "int8": {
+      "batched": {
+        "amortized_p50_ms": 3288.736,
+        "amortized_p95_ms": 3368.017,
+        "batch_size": 8,
+        "device": "Tesla T4",
+        "generated_tokens": 4055,
+        "max_new_tokens": 160,
+        "mean_ms": 3544.855,
+        "n": 50,
+        "p50_ms": 3288.736,
+        "p95_ms": 3368.017,
+        "peak_memory_mb": 2696.58,
+        "prompt_tokens": 25375,
+        "requests_per_s": 0.282,
+        "tokens_per_s": 22.868,
+        "wall_s": 177.3216
+      },
+      "device": "Tesla T4",
+      "max_new_tokens": 160,
+      "n": 50,
+      "p50_ms": 4669.705,
+      "p95_ms": 22217.544,
+      "peak_memory_mb": 2125.22,
+      "report_path": "reports/benchmark_quantized_int8.json",
+      "single_request": {
+        "batch_size": 1,
+        "device": "Tesla T4",
+        "generated_tokens": 2191,
+        "max_new_tokens": 160,
+        "mean_ms": 8000.064,
+        "n": 50,
+        "p50_ms": 4669.705,
+        "p95_ms": 22217.544,
+        "peak_memory_mb": 2125.22,
+        "prompt_tokens": 25375,
+        "tokens_per_s": 5.476,
+        "wall_s": 400.0996
+      },
+      "tokens_per_s": 5.476
+    },
+    "nf4": {
+      "batched": {
+        "amortized_p50_ms": 874.808,
+        "amortized_p95_ms": 1132.36,
+        "batch_size": 8,
+        "device": "Tesla T4",
+        "generated_tokens": 3991,
+        "max_new_tokens": 160,
+        "mean_ms": 1026.96,
+        "n": 50,
+        "p50_ms": 874.808,
+        "p95_ms": 1132.36,
+        "peak_memory_mb": 1955.75,
+        "prompt_tokens": 25375,
+        "requests_per_s": 0.9723,
+        "tokens_per_s": 77.607,
+        "wall_s": 51.4258
+      },
+      "device": "Tesla T4",
+      "max_new_tokens": 160,
+      "n": 50,
+      "p50_ms": 6303.127,
+      "p95_ms": 6949.928,
+      "peak_memory_mb": 1416.86,
+      "report_path": "reports/benchmark_quantized.json",
+      "single_request": {
+        "batch_size": 1,
+        "device": "Tesla T4",
+        "generated_tokens": 4017,
+        "max_new_tokens": 160,
+        "mean_ms": 6066.826,
+        "n": 50,
+        "p50_ms": 6303.127,
+        "p95_ms": 6949.928,
+        "peak_memory_mb": 1416.86,
+        "prompt_tokens": 25375,
+        "tokens_per_s": 13.238,
+        "wall_s": 303.4403
+      },
+      "tokens_per_s": 13.238
+    },
+    "unquantized": {
+      "batched": {
+        "amortized_p50_ms": 1059.324,
+        "amortized_p95_ms": 1206.054,
+        "batch_size": 8,
+        "device": "Tesla T4",
+        "generated_tokens": 3210,
+        "max_new_tokens": 160,
+        "mean_ms": 1211.719,
+        "n": 50,
+        "p50_ms": 1059.324,
+        "p95_ms": 1206.054,
+        "peak_memory_mb": 3951.54,
+        "prompt_tokens": 25375,
+        "requests_per_s": 0.8243,
+        "tokens_per_s": 52.919,
+        "wall_s": 60.6583
+      },
+      "device": "Tesla T4",
+      "max_new_tokens": 160,
+      "n": 50,
+      "p50_ms": 1605.396,
+      "p95_ms": 9485.315,
+      "peak_memory_mb": 3412.65,
+      "report_path": "reports/benchmark_unquantized.json",
+      "single_request": {
+        "batch_size": 1,
+        "device": "Tesla T4",
+        "generated_tokens": 3323,
+        "max_new_tokens": 160,
+        "mean_ms": 4032.551,
+        "n": 50,
+        "p50_ms": 1605.396,
+        "p95_ms": 9485.315,
+        "peak_memory_mb": 3412.65,
+        "prompt_tokens": 25375,
+        "tokens_per_s": 16.473,
+        "wall_s": 201.722
+      },
+      "tokens_per_s": 16.473
+    }
   },
   "bnb_config": {
     "bnb_4bit_compute_dtype": "float16",
@@ -25,20 +183,136 @@
   "device": {
     "cuda": true,
     "device": "Tesla T4",
-    "torch": "2.14.1+cu130"
+    "memory_gb": 14.6,
+    "torch": "2.11.0+cu130"
   },
   "eval": {
-    "arg_exact_rate": 0.7666666666666667,
-    "errors": 9,
+    "arg_exact_rate": 0.8,
+    "errors": 118,
+    "final_answer_ok_rate": 0.84,
     "n": 600,
     "predictions_path": "reports/predictions/quantized.jsonl",
     "report_path": "reports/quantized.json",
-    "success_rate": 0.69,
-    "tool_selection_accuracy": 0.9383333333333334
+    "success_rate": 0.6566666666666666,
+    "tool_selection_accuracy": 0.89
   },
-  "gguf_export": "optional (scripts/export_gguf.sh); not run in this pass",
+  "gguf_export": "optional (scripts/gguf_export.py); see reports/gguf.json if present",
   "load_in_4bit": true,
   "method": "bitsandbytes_nf4",
+  "methods_requested": [
+    "nf4",
+    "int8"
+  ],
   "stage": "quantized",
-  "updated_at": "2026-12-15T08:01:19Z"
+  "updated_at": "2026-12-30T15:44:02Z",
+  "variants": {
+    "int8": {
+      "benchmark": {
+        "batched": {
+          "amortized_p50_ms": 3288.736,
+          "amortized_p95_ms": 3368.017,
+          "batch_size": 8,
+          "device": "Tesla T4",
+          "generated_tokens": 4055,
+          "max_new_tokens": 160,
+          "mean_ms": 3544.855,
+          "n": 50,
+          "p50_ms": 3288.736,
+          "p95_ms": 3368.017,
+          "peak_memory_mb": 2696.58,
+          "prompt_tokens": 25375,
+          "requests_per_s": 0.282,
+          "tokens_per_s": 22.868,
+          "wall_s": 177.3216
+        },
+        "device": "Tesla T4",
+        "max_new_tokens": 160,
+        "n": 50,
+        "p50_ms": 4669.705,
+        "p95_ms": 22217.544,
+        "peak_memory_mb": 2125.22,
+        "report_path": "reports/benchmark_quantized_int8.json",
+        "single_request": {
+          "batch_size": 1,
+          "device": "Tesla T4",
+          "generated_tokens": 2191,
+          "max_new_tokens": 160,
+          "mean_ms": 8000.064,
+          "n": 50,
+          "p50_ms": 4669.705,
+          "p95_ms": 22217.544,
+          "peak_memory_mb": 2125.22,
+          "prompt_tokens": 25375,
+          "tokens_per_s": 5.476,
+          "wall_s": 400.0996
+        },
+        "tokens_per_s": 5.476
+      },
+      "eval": {
+        "arg_exact_rate": 0.8833333333333333,
+        "errors": 62,
+        "final_answer_ok_rate": 0.85,
+        "n": 600,
+        "predictions_path": "reports/predictions/quantized_int8.jsonl",
+        "report_path": "reports/quantized_int8.json",
+        "success_rate": 0.725,
+        "tool_selection_accuracy": 0.9466666666666667
+      },
+      "method": "bitsandbytes_int8"
+    },
+    "nf4": {
+      "benchmark": {
+        "batched": {
+          "amortized_p50_ms": 874.808,
+          "amortized_p95_ms": 1132.36,
+          "batch_size": 8,
+          "device": "Tesla T4",
+          "generated_tokens": 3991,
+          "max_new_tokens": 160,
+          "mean_ms": 1026.96,
+          "n": 50,
+          "p50_ms": 874.808,
+          "p95_ms": 1132.36,
+          "peak_memory_mb": 1955.75,
+          "prompt_tokens": 25375,
+          "requests_per_s": 0.9723,
+          "tokens_per_s": 77.607,
+          "wall_s": 51.4258
+        },
+        "device": "Tesla T4",
+        "max_new_tokens": 160,
+        "n": 50,
+        "p50_ms": 6303.127,
+        "p95_ms": 6949.928,
+        "peak_memory_mb": 1416.86,
+        "report_path": "reports/benchmark_quantized.json",
+        "single_request": {
+          "batch_size": 1,
+          "device": "Tesla T4",
+          "generated_tokens": 4017,
+          "max_new_tokens": 160,
+          "mean_ms": 6066.826,
+          "n": 50,
+          "p50_ms": 6303.127,
+          "p95_ms": 6949.928,
+          "peak_memory_mb": 1416.86,
+          "prompt_tokens": 25375,
+          "tokens_per_s": 13.238,
+          "wall_s": 303.4403
+        },
+        "tokens_per_s": 13.238
+      },
+      "eval": {
+        "arg_exact_rate": 0.8,
+        "errors": 118,
+        "final_answer_ok_rate": 0.84,
+        "n": 600,
+        "predictions_path": "reports/predictions/quantized.jsonl",
+        "report_path": "reports/quantized.json",
+        "success_rate": 0.6566666666666666,
+        "tool_selection_accuracy": 0.89
+      },
+      "method": "bitsandbytes_nf4"
+    }
+  }
 }

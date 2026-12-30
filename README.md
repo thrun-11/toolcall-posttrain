@@ -9,7 +9,7 @@ SFT, DPO, then GRPO with a verifiable reward — and evaluates every stage on th
 without a run report are marked **PENDING** and carry no numbers. The tiny CPU dry run
 (`reports/tiny-dry-run.json`) is synthetic and is never presented as a benchmark result.
 
-Colab run status: **completed** on Tesla T4 (Google Colab): 1.59 GPU-hours = 2.383 CU at 1.5 CU/hour (hard stop 80 CU). Details: `reports/colab-status.md`.
+GPU run status: **completed** on Tesla T4 (Kaggle Notebooks (free T4 x2, pinned CUDA_VISIBLE_DEVICES=0)): 4.07 GPU-hours on free weekly quota (0.000 CU billed). Details: `reports/colab-status.md`.
 
 Measured GPU stages: base, sft, sft_dpo, sft_dpo_grpo, quantized.
 
@@ -19,11 +19,11 @@ Full comparison with Project A baselines: `reports/final-comparison.md` (also `r
 
 | ID | Stage | Status | N | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| B0 | base Qwen3-1.7B base | measured | 600 | 59.3% | 68.8% | 68.8% | 90.2% | 22.9% | 0.0% | 0.0% | 2766.0 | 3674.5 |
-| B1 | sft + LoRA SFT | measured | 600 | 73.2% | 74.5% | 74.5% | 96.2% | 42.5% | 0.0% | 0.0% | 339.4 | 412.6 |
-| B2 | sft_dpo + DPO | measured | 600 | 81.0% | 97.5% | 91.8% | 88.8% | 94.6% | 0.6% | 0.0% | 346.2 | 481.6 |
-| B3 | sft_dpo_grpo + GRPO (verifiable reward) | measured | 600 | 81.5% | 97.5% | 91.8% | 89.3% | 94.6% | 0.6% | 0.0% | 352.7 | 436.1 |
-| B4 | quantized B3 merged, NF4 4-bit | measured | 600 | 69.0% | 93.8% | 76.7% | 88.8% | 85.4% | 0.6% | 1.5% | 425.6 | 506.2 |
+| B0 | base Qwen3-1.7B base | measured | 600 | 47.0% | 62.8% | 62.8% | 80.3% | 16.7% | 0.0% | 0.0% | 465.3 | 669.3 |
+| B1 | sft + LoRA SFT | measured | 600 | 94.3% | 99.7% | 94.3% | 99.7% | 100.0% | 0.6% | 0.0% | 346.0 | 416.1 |
+| B2 | sft_dpo + DPO | measured | 600 | 61.7% | 93.3% | 87.2% | 76.7% | 95.8% | 0.6% | 0.0% | 549.2 | 990.1 |
+| B3 | sft_dpo_grpo + GRPO (verifiable reward) | measured | 600 | 73.7% | 97.3% | 93.0% | 87.3% | 94.2% | 0.6% | 0.0% | 658.2 | 1062.6 |
+| B4 | quantized B3 merged, NF4 4-bit | measured | 600 | 65.7% | 89.0% | 80.0% | 84.0% | 94.2% | 0.6% | 0.0% | 662.0 | 859.6 |
 
 Project A reference rows (same 600-ticket eval, from `reports/project_a_reference.json`):
 
@@ -92,7 +92,7 @@ means) is logged during GRPO to `reward_telemetry.jsonl` and summarized in
 
 ## Quantization and throughput
 
-NF4 4-bit quantized B4 scored **69.0%** success vs **81.5%** unquantized B3 (delta -12.5%); single-request benchmark on Tesla T4: 14.451 tokens/s, p50 1632.2 ms, p95 2110.7 ms, peak memory 1397.36 MB. See `reports/throughput.md`.
+NF4 4-bit quantized B4 scored **65.7%** success vs **73.7%** unquantized B3 (delta -8.0%); single-request benchmark on Tesla T4: 13.238 tokens/s, p50 6303.1 ms, p95 6949.9 ms, peak memory 1416.86 MB. See `reports/throughput.md`.
 
 ## Reproduction
 
@@ -127,9 +127,9 @@ Compute budget (`reports/compute_budget.json`): 4.1 expected L4-hours (6.15 CU a
   only checks pipeline correctness.
 - Eval latency in stage reports is end-to-end tool-loop latency; batched Colab evals
   report amortized per-ticket latency, not single-request latency.
-- The GPU run used the T4 fallback (L4 unavailable in the picker), 16-bit LoRA, and
-  reduced training steps (SFT 100, DPO 60, GRPO 40) with batched eval batch 16; a
-  full-config L4 rerun is the documented next step (`colab/RUNBOOK.md`).
+- The GPU rerun used Kaggle's free T4 GPU (pinned single GPU via `CUDA_VISIBLE_DEVICES=0`,
+  `fp16` auto-fallback because T4 lacks native `bf16`), 16-bit LoRA, full config step budgets
+  (`SFT 300`, `DPO 250`, `GRPO 150`, `multiturn: true`), and NF4 + INT8 quantization.
 - Qwen3-1.7B is the primary model; `Qwen/Qwen2.5-1.5B-Instruct` is the fallback if a
   template/Tool-parser issue appears.
 - Reward shaping is rule-based over four tools; the reward and the Project A scorer
@@ -138,9 +138,9 @@ Compute budget (`reports/compute_budget.json`): 4.1 expected L4-hours (6.15 CU a
 
 ## Resume bullets
 
-- Post-trained Qwen3-1.7B with LoRA/QLoRA (SFT → DPO → GRPO with a verifiable tool-calling reward) and evaluated on the shared 600-ticket support benchmark: base 59.3% success / 68.8% tool selection; sft 73.2% success / 74.5% tool selection; sft_dpo 81.0% success / 97.5% tool selection; sft_dpo_grpo 81.5% success / 97.5% tool selection; quantized 69.0% success / 93.8% tool selection.
-- Engineered resumable Colab orchestration with state checkpoints and a compute-unit budget tracker; completed all five GPU stages on Tesla T4 in 1.59 GPU-hours (2.383 CU) with 108 CPU tests passing, end-to-end tiny dry run in 5.2 s, validated on 600 eval tickets / 2400 train tickets.
-- Quantized the GRPO-merged model with bitsandbytes NF4 and benchmarked it on Tesla T4: 14.451 tokens/s, p50 1632.2 ms, p95 2110.7 ms, peak memory 1397.36 MB; 600-ticket eval 69.0% success vs 81.5% unquantized (delta -12.5%).
+- Post-trained Qwen3-1.7B with LoRA/QLoRA (SFT → DPO → GRPO with a verifiable tool-calling reward) and evaluated on the shared 600-ticket support benchmark: base 47.0% success / 62.8% tool selection; sft 94.3% success / 99.7% tool selection; sft_dpo 61.7% success / 93.3% tool selection; sft_dpo_grpo 73.7% success / 97.3% tool selection; quantized 65.7% success / 89.0% tool selection.
+- Engineered resumable GPU orchestration with state checkpoints, adapter snapshots and budget tracking; completed all five GPU stages on Tesla T4 (Kaggle Notebooks (free T4 x2, pinned CUDA_VISIBLE_DEVICES=0)) in 4.07 GPU-hours (0.000 CU) with 116 CPU tests passing, end-to-end tiny dry run in 5.2 s, validated on 600 eval tickets / 2400 train tickets.
+- Quantized the GRPO-merged model with bitsandbytes NF4 and benchmarked it on Tesla T4: 13.238 tokens/s, p50 6303.1 ms, p95 6949.9 ms, peak memory 1416.86 MB; 600-ticket eval 65.7% success vs 73.7% unquantized (delta -8.0%).
 
 ## Reports
 

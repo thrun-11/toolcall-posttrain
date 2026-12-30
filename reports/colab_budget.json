@@ -41,53 +41,53 @@
     "cuda": true,
     "device": "Tesla T4",
     "memory_gb": 14.6,
-    "torch": "2.14.1+cu130"
+    "torch": "2.11.0+cu130"
   },
   "max_cu": 80.0,
   "runs": [
     {
-      "at": "2026-12-15T06:27:58Z",
-      "cu": 0.6759,
-      "hours": 0.45062,
+      "at": "2026-12-30T11:46:00Z",
+      "cu": 0.1335,
+      "hours": 0.08898,
       "stage": "base",
       "status": "completed"
     },
     {
-      "at": "2026-12-15T07:04:27Z",
-      "cu": 0.5352,
-      "hours": 0.35677,
+      "at": "2026-12-30T12:40:14Z",
+      "cu": 1.3546,
+      "hours": 0.90309,
       "stage": "sft",
       "status": "completed"
     },
     {
-      "at": "2026-12-15T07:31:48Z",
-      "cu": 0.6482,
-      "hours": 0.43216,
+      "at": "2026-12-30T13:34:25Z",
+      "cu": 1.3533,
+      "hours": 0.9022,
       "stage": "dpo",
       "status": "completed"
     },
     {
-      "at": "2026-12-15T07:48:03Z",
-      "cu": 0.3749,
-      "hours": 0.24991,
+      "at": "2026-12-30T15:01:10Z",
+      "cu": 2.1681,
+      "hours": 1.44542,
       "stage": "grpo",
       "status": "completed"
     },
     {
-      "at": "2026-12-15T08:01:19Z",
-      "cu": 0.1485,
-      "hours": 0.09897,
+      "at": "2026-12-30T15:44:02Z",
+      "cu": 1.0707,
+      "hours": 0.71381,
       "stage": "quantize",
       "status": "completed"
     }
   ],
-  "started_at": "2026-12-15T07:50:05Z",
+  "started_at": "2026-12-30T15:01:12Z",
   "status": "completed",
   "totals_expected": {
     "cu": 6.15,
     "l4_hours": 4.1
   },
-  "updated_at": "2026-12-15T08:01:19Z",
-  "used_cu": 2.383,
-  "used_hours": 1.58843
+  "updated_at": "2026-12-30T15:44:02Z",
+  "used_cu": 6.08,
+  "used_hours": 4.0535
 }
