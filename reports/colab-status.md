@@ -34,4 +34,17 @@ commit `aa45480` (with the Qwen3 `<think>` non-thinking stub fix) and were score
 2. **B2 DPO over-optimization:** Loss collapsed to `0.00015` by step 40 and `2.5e-6` by step 240 on 6,000 synthetic corruption pairs at `lr=5e-5`, introducing Turn 2 JSON formatting drift (`71` errors) and dropping success from `94.3%` to `61.7%`.
 3. **B3 multi-turn GRPO recovery:** Across 2,400 scored multi-turn rollouts, GRPO recovered **+12.0 pts** over DPO (`61.7% → 73.7%`) with **`mean_facts_complete: 0.723`** (vs `0.000` in the old single-turn T4 run) and `mean_total: 2.947`.
 4. **INT8 vs NF4 trade-off:** INT8 retains **72.5%** (−1.2 pts vs B3) while NF4 drops to **65.7%** (−8.0 pts vs B3), cuts peak VRAM by ~58% (`1416.9 MB` single-req), and hits the highest batched throughput (`77.6 tok/s` vs `52.9` unquantized and `22.9` INT8).
-5. **Follow-up experiment:** Running multi-turn GRPO directly from B1 SFT (`arvido/toolcall-posttrain-sft-grpo`, skipping the over-trained DPO stage) to measure whether GRPO lifts past `94.3%`.
+5. **Follow-up experiment (COMPLETED):** Multi-turn GRPO starting directly from SFT (`arvido/toolcall-posttrain-sft-grpo`, skipping the over-trained DPO stage) finished in **130.26 minutes (2.17 GPU-hours)** on Tesla T4 (`0.000 CU` billed).
+
+### Follow-up ablation: `SFT → multi-turn GRPO` (skipping DPO, 600-ticket eval)
+
+| Stage | Steps | N | Errors | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Wall (min) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `sft` (ablation init) | 300 | 600 | 0 | **95.5%** | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 49.56 |
+| `sft → grpo` | 150 (multi-turn) | 600 | 0 | **95.5%** | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 58.11 |
+| `quantized` NF4 | eval + bench | 600 | 0 | 92.0% | 98.5% | 94.3% | 97.3% | 97.1% | 0.6% | 21.08* |
+| `quantized` INT8 | eval + bench | 600 | 0 | **98.8%** | 99.7% | 99.3% | 99.2% | 100.0% | 0.0% | *incl. above* |
+
+- **Skipping DPO beats `SFT → DPO → GRPO` by +21.8 pts** (`95.5%` vs `73.7%`, `0` errors vs `56`).
+- **Reward saturation:** Across all 2,400 multi-turn GRPO rollouts, `0` scored below the max reward `3.2` (`mean_facts_complete: 1.0`, `mean_args_exact: 1.0`, `tool_call_rate: 1.0`, `mean_penalties: 0.0`), leaving zero group-relative advantage variance and resulting in `0` changed tool calls relative to `sft`.
+- **Clean-checkpoint quantization:** NF4 retained `92.0%` (`0` errors, `1416.9 MB` VRAM, `72.48 tok/s` batched bs=8); INT8 scored `98.8%` (`0` errors, `25` changed tool calls on borderline escalation tickets where greedy tie-breaking flipped `escalation` from `79.2%` to `98.3%`). Full metrics: `reports/ablation_sft_grpo.json`.

@@ -29,3 +29,16 @@ Notes: B0–B4 share the same ticket set, tool simulator, parser and `eval/metri
 ## Summary
 
 Measured Project B stages: base: 47.0% success; sft: 94.3% success; sft_dpo: 61.7% success; sft_dpo_grpo: 73.7% success; quantized: 65.7% success. Compare against Apple FM zero-shot and few-shot rows above.
+
+## Follow-up ablation: SFT → multi-turn GRPO (skipping DPO)
+
+Run `arvido/toolcall-posttrain-sft-grpo` on Tesla T4 (130.26 min / 2.17 GPU-hours, 0.000 CU billed). Source: `reports/ablation_sft_grpo.json`.
+
+| Stage | Status | N | Errors | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SFT (ablation init) | measured | 600 | 0 | 95.5% | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 0.0% | 325.3 | 377.7 |
+| SFT → GRPO (skip DPO) | measured | 600 | 0 | 95.5% | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 0.0% | 336.6 | 397.5 |
+| SFT → GRPO + NF4 (4-bit) | measured | 600 | 0 | 92.0% | 98.5% | 94.3% | 97.3% | 97.1% | 0.6% | 0.0% | 416.4 | 469.9 |
+| SFT → GRPO + INT8 (LLM.int8) | measured | 600 | 0 | 98.8% | 99.7% | 99.3% | 99.2% | 100.0% | 0.0% | 0.0% | 733.2 | 1037.1 |
+
+Skipping DPO preserves 95.5% success (0 errors) vs 73.7% for B3 (`sft_dpo_grpo`, delta +21.8%). All 2400 multi-turn GRPO rollouts hit the max reward 3.2 (0 below max; 0 changed tool calls vs SFT), showing in-distribution reward saturation; on the clean checkpoint, INT8 shifted 25 borderline tool calls (see `reports/ablation_sft_grpo.json`).

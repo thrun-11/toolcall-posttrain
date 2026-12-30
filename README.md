@@ -25,6 +25,17 @@ Full comparison with Project A baselines: `reports/final-comparison.md` (also `r
 | B3 | sft_dpo_grpo + GRPO (verifiable reward) | measured | 600 | 73.7% | 97.3% | 93.0% | 87.3% | 94.2% | 0.6% | 0.0% | 658.2 | 1062.6 |
 | B4 | quantized B3 merged, NF4 4-bit | measured | 600 | 65.7% | 89.0% | 80.0% | 84.0% | 94.2% | 0.6% | 0.0% | 662.0 | 859.6 |
 
+Skipping DPO preserves 95.5% success (0 errors) vs 73.7% for B3 (`sft_dpo_grpo`, delta +21.8%). All 2400 multi-turn GRPO rollouts hit the max reward 3.2 (0 below max; 0 changed tool calls vs SFT), showing in-distribution reward saturation; on the clean checkpoint, INT8 shifted 25 borderline tool calls (see `reports/ablation_sft_grpo.json`).
+
+### Follow-up ablation: SFT → multi-turn GRPO (skipping DPO)
+
+| Stage | Status | N | Errors | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SFT (ablation init) | measured | 600 | 0 | 95.5% | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 0.0% | 325.3 | 377.7 |
+| SFT → GRPO (skip DPO) | measured | 600 | 0 | 95.5% | 99.7% | 95.5% | 99.7% | 100.0% | 0.6% | 0.0% | 336.6 | 397.5 |
+| SFT → GRPO + NF4 (4-bit) | measured | 600 | 0 | 92.0% | 98.5% | 94.3% | 97.3% | 97.1% | 0.6% | 0.0% | 416.4 | 469.9 |
+| SFT → GRPO + INT8 (LLM.int8) | measured | 600 | 0 | 98.8% | 99.7% | 99.3% | 99.2% | 100.0% | 0.0% | 0.0% | 733.2 | 1037.1 |
+
 Project A reference rows (same 600-ticket eval, from `reports/project_a_reference.json`):
 
 | Config | Success | Tool Sel. | Arg Exact | Final Answer | Abstain Recall | False Esc. | p50 (ms) | p95 (ms) |
@@ -88,11 +99,13 @@ means) is logged during GRPO to `reward_telemetry.jsonl` and summarized in
 | B2 | B1 | + DPO | 600-ticket eval | reports/sft_dpo.json (measured) |
 | B3 | B2 | + GRPO (verifiable reward) | 600-ticket eval | reports/sft_dpo_grpo.json (measured) |
 | B4 | B3 merged | NF4 4-bit + throughput | 600-ticket eval | reports/quantized.json (measured) |
+| A1 | B1 (skip DPO) | SFT → multi-turn GRPO (+ NF4/INT8) | 600-ticket eval | reports/ablation_sft_grpo.json (measured) |
 | B5 | tiny random Qwen config | SFT→DPO→GRPO smoke | small subset | reports/tiny-dry-run.json (synthetic) |
 
 ## Quantization and throughput
 
 NF4 4-bit quantized B4 scored **65.7%** success vs **73.7%** unquantized B3 (delta -8.0%); single-request benchmark on Tesla T4: 13.238 tokens/s, p50 6303.1 ms, p95 6949.9 ms, peak memory 1416.86 MB. See `reports/throughput.md`.
+ On the clean SFT → GRPO checkpoint (`reports/ablation_sft_grpo.json`), NF4 retained **92.0%** (0 errors) and INT8 scored **98.8%** (0 errors).
 
 ## Reproduction
 
@@ -141,10 +154,12 @@ Compute budget (`reports/compute_budget.json`): 4.1 expected L4-hours (6.15 CU a
 - Post-trained Qwen3-1.7B with LoRA/QLoRA (SFT → DPO → GRPO with a verifiable tool-calling reward) and evaluated on the shared 600-ticket support benchmark: base 47.0% success / 62.8% tool selection; sft 94.3% success / 99.7% tool selection; sft_dpo 61.7% success / 93.3% tool selection; sft_dpo_grpo 73.7% success / 97.3% tool selection; quantized 65.7% success / 89.0% tool selection.
 - Engineered resumable GPU orchestration with state checkpoints, adapter snapshots and budget tracking; completed all five GPU stages on Tesla T4 (Kaggle Notebooks (free T4 x2, pinned CUDA_VISIBLE_DEVICES=0)) in 4.07 GPU-hours (0.000 CU) with 116 CPU tests passing, end-to-end tiny dry run in 5.2 s, validated on 600 eval tickets / 2400 train tickets.
 - Quantized the GRPO-merged model with bitsandbytes NF4 and benchmarked it on Tesla T4: 13.238 tokens/s, p50 6303.1 ms, p95 6949.9 ms, peak memory 1416.86 MB; 600-ticket eval 65.7% success vs 73.7% unquantized (delta -8.0%).
+- Isolated DPO over-optimization via a follow-up SFT → multi-turn GRPO ablation (skipping DPO, 2.17 GPU-hours): 95.5% success (0 errors), NF4 92.0% (0 errors), INT8 98.8% (0 errors); diagnosed reward saturation at 3.2 across 2400 rollouts.
 
 ## Reports
 
 - `reports/final-comparison.md` / `reports/comparison.md` — Project B stages vs Project A
+- `reports/ablation_sft_grpo.json` — follow-up SFT → multi-turn GRPO ablation (skipping DPO)
 - `reports/reward_hacking.md` — reward definition + GRPO telemetry
 - `reports/throughput.md` — quantization accuracy delta + throughput
 - `reports/colab-status.md` / `reports/colab_status.json` — Colab execution status

@@ -78,5 +78,48 @@
   "status": "completed",
   "torch": "2.11.0+cu130",
   "used_cu": 0.0,
-  "used_hours": 4.074
+  "used_hours": 4.074,
+  "followup_ablation": {
+    "experiment": "sft_to_multiturn_grpo",
+    "kernel": "arvido/toolcall-posttrain-sft-grpo",
+    "status": "completed",
+    "gpu": "Tesla T4",
+    "gpu_memory_gb": 14.6,
+    "elapsed_minutes": 130.26,
+    "elapsed_hours": 2.171,
+    "used_cu": 0.0,
+    "report": "reports/ablation_sft_grpo.json",
+    "stages": {
+      "sft": {
+        "status": "completed",
+        "minutes": 49.56,
+        "train_steps": 300,
+        "n": 600,
+        "errors": 0,
+        "success_rate": 0.955
+      },
+      "sft_grpo": {
+        "status": "completed",
+        "minutes": 58.11,
+        "train_steps": 150,
+        "multiturn": true,
+        "n": 600,
+        "errors": 0,
+        "success_rate": 0.955
+      },
+      "quantize": {
+        "status": "completed",
+        "minutes": 21.08,
+        "methods": [
+          "nf4",
+          "int8"
+        ],
+        "n": 600,
+        "nf4_success_rate": 0.92,
+        "nf4_errors": 0,
+        "int8_success_rate": 0.9883333333333333,
+        "int8_errors": 0
+      }
+    }
+  }
 }

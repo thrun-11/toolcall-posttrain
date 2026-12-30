@@ -71,9 +71,70 @@ def stage_reports(reports_dir: Path) -> dict[str, dict[str, Any] | None]:
     }
 
 
+def _ablation_table_lines(ablation: dict[str, Any]) -> list[str]:
+    stages = ablation.get("stages") or {}
+    rows = (
+        ("sft", "SFT (ablation init)"),
+        ("sft_grpo", "SFT → GRPO (skip DPO)"),
+        ("quantized_nf4", "SFT → GRPO + NF4 (4-bit)"),
+        ("quantized_int8", "SFT → GRPO + INT8 (LLM.int8)"),
+    )
+    lines = [
+        "| Stage | Status | N | Errors | Success | Tool Sel. | Arg Exact | Final Answer "
+        "| Abstain Recall | False Esc. | Halluc. Call | p50 (ms) | p95 (ms) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for key, label in rows:
+        st = stages.get(key)
+        if not isinstance(st, dict):
+            continue
+        lines.append(
+            "| {label} | measured | {n} | {err} | {sr} | {tool} | {arg} | {fa} "
+            "| {abst} | {fe} | {hal} | {p50} | {p95} |".format(
+                label=label,
+                n=st.get("n", "n/a"),
+                err=st.get("errors", "n/a"),
+                sr=pct(st.get("success_rate")),
+                tool=pct(st.get("tool_selection_accuracy")),
+                arg=pct(st.get("arg_exact_rate")),
+                fa=pct(st.get("final_answer_ok_rate")),
+                abst=pct(st.get("abstention_recall")),
+                fe=pct(st.get("false_escalation_rate")),
+                hal=pct(st.get("hallucinated_call_rate")),
+                p50=ms(st.get("p50_ms")),
+                p95=ms(st.get("p95_ms")),
+            )
+        )
+    return lines
+
+
+def _ablation_takeaway(ablation: dict[str, Any]) -> str:
+    stages = ablation.get("stages") or {}
+    deltas = ablation.get("comparison_deltas") or {}
+    tel = ablation.get("grpo_telemetry") or {}
+    sft_grpo = stages.get("sft_grpo") or {}
+    ref_b3 = ablation.get("reference_b3_success_rate")
+    delta_vs_b3 = deltas.get("sft_grpo_vs_dpo_grpo_success_delta")
+    changed_sft = deltas.get("changed_tool_calls_sft_vs_grpo")
+    changed_int8 = deltas.get("changed_tool_calls_grpo_vs_int8")
+    below_max = deltas.get("rollouts_below_max_reward")
+    tel_n = tel.get("n")
+    tel_total = tel.get("mean_total")
+    return (
+        f"Skipping DPO preserves {pct(sft_grpo.get('success_rate'))} success "
+        f"({sft_grpo.get('errors')} errors) vs {pct(ref_b3)} for B3 "
+        f"(`sft_dpo_grpo`, delta +{pct(delta_vs_b3)}). "
+        f"All {tel_n} multi-turn GRPO rollouts hit the max reward {num(tel_total, 1)} "
+        f"({below_max} below max; {changed_sft} changed tool calls vs SFT), showing "
+        f"in-distribution reward saturation; on the clean checkpoint, INT8 shifted "
+        f"{changed_int8} borderline tool calls (see `reports/ablation_sft_grpo.json`)."
+    )
+
+
 def build_comparison_md(reports_dir: Path) -> str:
     reports = stage_reports(reports_dir)
     ref = load_json(reports_dir / "project_a_reference.json") or {}
+    ablation = load_json(reports_dir / "ablation_sft_grpo.json")
     lines = [
         "# Final Comparison — Project B vs Project A (600-ticket eval set)",
         "",
@@ -170,6 +231,19 @@ def build_comparison_md(reports_dir: Path) -> str:
             "Measured Project B stages: " + "; ".join(parts) + ". "
             "Compare against Apple FM zero-shot and few-shot rows above."
         )
+    if isinstance(ablation, dict):
+        lines += [
+            "",
+            "## Follow-up ablation: SFT → multi-turn GRPO (skipping DPO)",
+            "",
+            f"Run `{ablation.get('kernel', 'arvido/toolcall-posttrain-sft-grpo')}` on "
+            f"{ablation.get('gpu', 'Tesla T4')} ({num(ablation.get('elapsed_minutes'), 2)} min / "
+            f"{num(ablation.get('elapsed_hours'), 2)} GPU-hours, {num(ablation.get('used_cu'), 3)} CU billed). "
+            "Source: `reports/ablation_sft_grpo.json`.",
+            "",
+        ]
+        lines += _ablation_table_lines(ablation)
+        lines += ["", _ablation_takeaway(ablation)]
     lines.append("")
     return "\n".join(lines)
 
@@ -269,6 +343,41 @@ def build_reward_md(reports_dir: Path) -> str:
             "No reward collapse or hallucinated-call surge was observed in training telemetry.",
             "",
         ]
+    ablation = load_json(reports_dir / "ablation_sft_grpo.json")
+    if isinstance(ablation, dict) and isinstance(ablation.get("grpo_telemetry"), dict):
+        atel = ablation["grpo_telemetry"]
+        deltas = ablation.get("comparison_deltas") or {}
+        sft_grpo = (ablation.get("stages") or {}).get("sft_grpo") or {}
+        lines += [
+            "## Follow-up ablation telemetry (SFT → GRPO, skipping DPO)",
+            "",
+            f"Run `{ablation.get('kernel', 'arvido/toolcall-posttrain-sft-grpo')}` "
+            "(source: `reports/ablation_sft_grpo.json`):",
+            "",
+            "| Metric | Value |",
+            "| --- | --- |",
+            f"| scored completions (n) | {atel.get('n')} |",
+            f"| tool-call rate | {pct(atel.get('tool_call_rate'))} |",
+            f"| invalid-JSON rate | {pct(atel.get('invalid_json_rate'))} |",
+            f"| empty-call rate | {pct(atel.get('empty_call_rate'))} |",
+            f"| mean response tokens | {num(atel.get('mean_response_tokens'))} |",
+        ]
+        for key in ("valid_call", "tool_name_exact", "args_exact", "facts_complete", "format_ok", "penalties", "total"):
+            lines.append(f"| mean {key} | {num(atel.get(f'mean_{key}'), 3)} |")
+        lines += [
+            f"| rollouts below max reward | {deltas.get('rollouts_below_max_reward')} |",
+            f"| changed tool calls vs SFT | {deltas.get('changed_tool_calls_sft_vs_grpo')} |",
+            "",
+            "Interpretation: starting directly from a strong SFT checkpoint saturated the "
+            f"verifiable reward on every rollout (mean total {num(atel.get('mean_total'), 3)}, "
+            f"mean facts_complete {num(atel.get('mean_facts_complete'), 3)}, "
+            f"{deltas.get('rollouts_below_max_reward')} rollouts below max across {atel.get('n')} "
+            "completions). With zero reward variance inside each group, GRPO made "
+            f"{deltas.get('changed_tool_calls_sft_vs_grpo')} changed tool calls and preserved "
+            f"{pct(sft_grpo.get('success_rate'))} held-out success ({sft_grpo.get('errors')} errors). "
+            "Further gains beyond SFT would require harder or out-of-distribution training prompts.",
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -366,6 +475,55 @@ def build_throughput_md(reports_dir: Path) -> str:
             mem_str = f"{num(sr_b.get('peak_memory_mb', b.get('peak_memory_mb')), 1)} / {num(bt_b.get('peak_memory_mb'), 1)}" if bt_b else num(b.get("peak_memory_mb"), 1)
             lines.append(f"| {label} | {sr_str} | {delta_str} | {err_str} | {single_str} | {batch_str} | {mem_str} |")
         lines.append("")
+    ablation = load_json(reports_dir / "ablation_sft_grpo.json")
+    if isinstance(ablation, dict) and isinstance(ablation.get("benchmarks"), dict):
+        astages = ablation.get("stages") or {}
+        abenches = ablation["benchmarks"]
+        aref_sr = (astages.get("sft_grpo") or {}).get("success_rate")
+        lines += [
+            "## Clean-checkpoint quantization (SFT → GRPO ablation, skipping DPO)",
+            "",
+            "Source: `reports/ablation_sft_grpo.json` (`arvido/toolcall-posttrain-sft-grpo`).",
+            "",
+            "| Variant | Success | Delta vs SFT→GRPO | Errors | Single tok/s (p50 ms) | Batched tok/s (p50 ms) | Peak VRAM bs=1 / bs=8 (MB) |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, label, stage_key in (
+            ("unquantized", "Unquantized (fp16)", "sft_grpo"),
+            ("int8", "INT8 (LLM.int8)", "quantized_int8"),
+            ("nf4", "NF4 (4-bit)", "quantized_nf4"),
+        ):
+            b_wrap = abenches.get(key) or {}
+            b = b_wrap.get("metrics") if isinstance(b_wrap, dict) else None
+            st = astages.get(stage_key) or {}
+            if not isinstance(b, dict):
+                continue
+            sr_val = st.get("success_rate")
+            sr_str = pct(sr_val)
+            if key == "unquantized":
+                delta_str = "—"
+            elif aref_sr is not None and sr_val is not None:
+                delta_str = f"{(float(sr_val) - float(aref_sr)) * 100.0:+.1f} pts"
+            else:
+                delta_str = "n/a"
+            err_str = str(st.get("errors", "n/a"))
+            sr_b = b.get("single_request") or {}
+            bt_b = b.get("batched") or {}
+            single_str = f"{num(sr_b.get('tokens_per_s', b.get('tokens_per_s')), 2)} ({num(sr_b.get('p50_ms', b.get('p50_ms')), 1)})"
+            batch_str = f"{num(bt_b.get('tokens_per_s'), 2)} ({num(bt_b.get('p50_ms'), 1)})" if bt_b else "n/a"
+            mem_str = f"{num(sr_b.get('peak_memory_mb', b.get('peak_memory_mb')), 1)} / {num(bt_b.get('peak_memory_mb'), 1)}" if bt_b else num(b.get("peak_memory_mb"), 1)
+            lines.append(f"| {label} | {sr_str} | {delta_str} | {err_str} | {single_str} | {batch_str} | {mem_str} |")
+        esc_fp16 = ((astages.get("sft_grpo") or {}).get("per_category") or {}).get("escalation")
+        esc_int8 = ((astages.get("quantized_int8") or {}).get("per_category") or {}).get("escalation")
+        changed_int8 = (ablation.get("comparison_deltas") or {}).get("changed_tool_calls_grpo_vs_int8")
+        lines += [
+            "",
+            f"Note: INT8 changed {changed_int8} tool calls relative to fp16, flipping borderline "
+            f"`escalation` predictions ({pct(esc_fp16)} → {pct(esc_int8)}); treat the INT8 gain "
+            "as greedy quantization/tie-breaking variance on this synthetic slice rather than a "
+            "general accuracy improvement.",
+            "",
+        ]
     lines += [
         "## Notes / limitations",
         "",
@@ -423,6 +581,7 @@ def build_readme(reports_dir: Path) -> str:
     evidence = load_json(reports_dir / "pipeline-evidence.json") or {}
     colab = load_json(reports_dir / "colab_status.json") or {}
     quant = load_json(reports_dir / "quantization.json")
+    ablation = load_json(reports_dir / "ablation_sft_grpo.json")
     measured = [name for name, rep in reports.items() if isinstance(rep, dict)]
     pending = [name for name, rep in reports.items() if not isinstance(rep, dict)]
     lines = [
@@ -472,6 +631,15 @@ def build_readme(reports_dir: Path) -> str:
         "",
     ]
     lines += _project_b_table_lines(reports_dir)
+    if isinstance(ablation, dict):
+        lines += [
+            "",
+            _ablation_takeaway(ablation),
+            "",
+            "### Follow-up ablation: SFT → multi-turn GRPO (skipping DPO)",
+            "",
+        ]
+        lines += _ablation_table_lines(ablation)
     lines += [
         "",
         "Project A reference rows (same 600-ticket eval, from `reports/project_a_reference.json`):",
@@ -568,6 +736,11 @@ def build_readme(reports_dir: Path) -> str:
             f"| {row_id} | {model_desc} | {method_desc} | 600-ticket eval | "
             f"reports/{filename} ({state}) |"
         )
+    if isinstance(ablation, dict):
+        lines.append(
+            "| A1 | B1 (skip DPO) | SFT → multi-turn GRPO (+ NF4/INT8) | 600-ticket eval | "
+            "reports/ablation_sft_grpo.json (measured) |"
+        )
     lines += [
         "| B5 | tiny random Qwen config | SFT→DPO→GRPO smoke | small subset | reports/tiny-dry-run.json (synthetic) |",
         "",
@@ -586,6 +759,15 @@ def build_readme(reports_dir: Path) -> str:
             f"p50 {num(bench.get('p50_ms'), 1)} ms, p95 {num(bench.get('p95_ms'), 1)} ms, "
             f"peak memory {num(bench.get('peak_memory_mb'), 2)} MB. See `reports/throughput.md`."
         )
+        if isinstance(ablation, dict):
+            ast = ablation.get("stages") or {}
+            nf4_a = ast.get("quantized_nf4") or {}
+            int8_a = ast.get("quantized_int8") or {}
+            lines.append(
+                f" On the clean SFT → GRPO checkpoint (`reports/ablation_sft_grpo.json`), "
+                f"NF4 retained **{pct(nf4_a.get('success_rate'))}** ({nf4_a.get('errors')} errors) "
+                f"and INT8 scored **{pct(int8_a.get('success_rate'))}** ({int8_a.get('errors')} errors)."
+            )
     else:
         lines.append(
             "**PENDING** — B4 has not been run; see `reports/throughput.md` for the planned "
@@ -707,11 +889,26 @@ def build_readme(reports_dir: Path) -> str:
             "tooling integrated with Project A's 600-ticket harness; real-model quantized metrics "
             "pending."
         )
+    if isinstance(ablation, dict):
+        ast = ablation.get("stages") or {}
+        sft_grpo_a = ast.get("sft_grpo") or {}
+        nf4_a = ast.get("quantized_nf4") or {}
+        int8_a = ast.get("quantized_int8") or {}
+        lines.append(
+            "- Isolated DPO over-optimization via a follow-up SFT → multi-turn GRPO ablation "
+            f"(skipping DPO, {num(ablation.get('elapsed_hours'), 2)} GPU-hours): "
+            f"{pct(sft_grpo_a.get('success_rate'))} success ({sft_grpo_a.get('errors')} errors), "
+            f"NF4 {pct(nf4_a.get('success_rate'))} ({nf4_a.get('errors')} errors), "
+            f"INT8 {pct(int8_a.get('success_rate'))} ({int8_a.get('errors')} errors); "
+            f"diagnosed reward saturation at {num((ablation.get('grpo_telemetry') or {}).get('mean_total'), 1)} "
+            f"across {(ablation.get('grpo_telemetry') or {}).get('n')} rollouts."
+        )
     lines += [
         "",
         "## Reports",
         "",
         "- `reports/final-comparison.md` / `reports/comparison.md` — Project B stages vs Project A",
+        "- `reports/ablation_sft_grpo.json` — follow-up SFT → multi-turn GRPO ablation (skipping DPO)",
         "- `reports/reward_hacking.md` — reward definition + GRPO telemetry",
         "- `reports/throughput.md` — quantization accuracy delta + throughput",
         "- `reports/colab-status.md` / `reports/colab_status.json` — Colab execution status",
