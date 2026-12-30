@@ -193,7 +193,7 @@
     "dpo": {
       "state": {
         "dataset_size": 4,
-        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft_dpo/final_model",
+        "final_model": "artifacts/tiny/sft_dpo/final_model",
         "loss_history": [
           {
             "loss": 0.6931471824645996,
@@ -212,7 +212,7 @@
       "error": null,
       "state": {
         "dataset_size": 2,
-        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft_dpo_grpo/final_model",
+        "final_model": "artifacts/tiny/sft_dpo_grpo/final_model",
         "loss_history": [
           {
             "loss": 0.0,
@@ -230,7 +230,7 @@
     "sft": {
       "state": {
         "dataset_size": 8,
-        "final_model": "/Users/arnodorian/Projects/toolcall-posttrain/artifacts/tiny/sft/final_model",
+        "final_model": "artifacts/tiny/sft/final_model",
         "loss_history": [
           {
             "loss": 6.803388595581055,
